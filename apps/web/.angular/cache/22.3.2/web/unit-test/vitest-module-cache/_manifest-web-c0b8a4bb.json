@@ -1,0 +1,22 @@
+{
+  "name": "web",
+  "root": "C:/Projects/mirro/apps/web",
+  "modules": {
+    "client": {
+      "/init-compiler.js": "b1fcca1ba3cdc3e12bc7a5e11690aae72aaba3c3",
+      "/init-testbed.js": "a0ca6c5773b9845b5d63921853737749f61e86e3",
+      "/chunk-CGZBV6BD.js": "6071ec224e39515dc0173ce9f49f19e1a80e4f00",
+      "/vitest-mock-patch.js": "1551c6d3a575806f6eceb9996a97cbc804e361a8",
+      "/src/app/canvas/geometry.spec.ts": "8b8195b6aef104465733ae5027c415685b5b04c5"
+    }
+  },
+  "externalized": {
+    "client": {
+      "/@fs/C:/Projects/mirro/node_modules/.pnpm/@angular+compiler@22.3.4/node_modules/@angular/compiler/fesm2022/compiler.mjs": "C:/Projects/mirro/node_modules/.pnpm/@angular+compiler@22.3.4/node_modules/@angular/compiler/fesm2022/compiler.mjs",
+      "/@fs/C:/Projects/mirro/node_modules/.pnpm/@angular+core@22.3.4_@angular+compiler@22.3.4_rxjs@7.8.2/node_modules/@angular/core/fesm2022/core.mjs": "C:/Projects/mirro/node_modules/.pnpm/@angular+core@22.3.4_@angular+compiler@22.3.4_rxjs@7.8.2/node_modules/@angular/core/fesm2022/core.mjs",
+      "/@fs/C:/Projects/mirro/node_modules/.pnpm/@angular+core@22.3.4_@angular+compiler@22.3.4_rxjs@7.8.2/node_modules/@angular/core/fesm2022/testing.mjs": "C:/Projects/mirro/node_modules/.pnpm/@angular+core@22.3.4_@angular+compiler@22.3.4_rxjs@7.8.2/node_modules/@angular/core/fesm2022/testing.mjs",
+      "/@fs/C:/Projects/mirro/node_modules/.pnpm/@angular+platform-browser@2_9bc10f84d77fdf103c4b5057713ce4c3/node_modules/@angular/platform-browser/fesm2022/testing.mjs": "C:/Projects/mirro/node_modules/.pnpm/@angular+platform-browser@2_9bc10f84d77fdf103c4b5057713ce4c3/node_modules/@angular/platform-browser/fesm2022/testing.mjs",
+      "/@fs/C:/Projects/mirro/node_modules/.pnpm/@angular+common@22.3.4_@ang_d934b10dbc525d6a766f9b26832e29e9/node_modules/@angular/common/fesm2022/common.mjs": "C:/Projects/mirro/node_modules/.pnpm/@angular+common@22.3.4_@ang_d934b10dbc525d6a766f9b26832e29e9/node_modules/@angular/common/fesm2022/common.mjs"
+    }
+  }
+}

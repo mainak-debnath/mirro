@@ -1,0 +1,342 @@
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/chunk-CGZBV6BD.js");
+const __vite_ssr_import_1__ = await __vite_ssr_import__("/@fs/C:/Projects/mirro/node_modules/.pnpm/vitest@5.1.2_@types+node@26_264e1d85a4c4b1ba5d625b72a06c5c8e/node_modules/vitest/dist/index.js", {"importedNames":["describe","expect","it"]});
+
+// src/app/canvas/geometry.spec.ts
+
+// src/app/canvas/geometry.ts
+var MIN_SIZE = 24;
+var center = (r) => ({
+	x: r.x + r.w / 2,
+	y: r.y + r.h / 2
+});
+var containsPoint = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+function rectFromPoints(a, b) {
+	return {
+		x: Math.min(a.x, b.x),
+		y: Math.min(a.y, b.y),
+		w: Math.abs(a.x - b.x),
+		h: Math.abs(a.y - b.y)
+	};
+}
+function unionRect(rects) {
+	if (rects.length === 0) return null;
+	let minX = Infinity;
+	let minY = Infinity;
+	let maxX = -Infinity;
+	let maxY = -Infinity;
+	for (const r of rects) {
+		minX = Math.min(minX, r.x);
+		minY = Math.min(minY, r.y);
+		maxX = Math.max(maxX, r.x + r.w);
+		maxY = Math.max(maxY, r.y + r.h);
+	};
+	return {
+		x: minX,
+		y: minY,
+		w: maxX - minX,
+		h: maxY - minY
+	};
+}
+function handlePosition(r, handle) {
+	return {
+		x: handle === "nw" || handle === "sw" ? r.x : r.x + r.w,
+		y: handle === "nw" || handle === "ne" ? r.y : r.y + r.h
+	};
+}
+function resizeRect(original, handle, to) {
+	const anchor = handlePosition(original, oppositeHandle(handle));
+	let x = to.x;
+	let y = to.y;
+	const dx = x - anchor.x;
+	const dy = y - anchor.y;
+	const signX = handle === "nw" || handle === "sw" ? -1 : 1;
+	const signY = handle === "nw" || handle === "ne" ? -1 : 1;
+	if (dx * signX < MIN_SIZE) x = anchor.x + signX * MIN_SIZE;
+	if (dy * signY < MIN_SIZE) y = anchor.y + signY * MIN_SIZE;
+	return rectFromPoints(anchor, {
+		x,
+		y
+	});
+}
+function oppositeHandle(handle) {
+	const opposites = {
+		nw: "se",
+		ne: "sw",
+		se: "nw",
+		sw: "ne"
+	};
+	return opposites[handle];
+}
+function distanceToSegment(p, a, b) {
+	const dx = b.x - a.x;
+	const dy = b.y - a.y;
+	const lengthSquared = dx * dx + dy * dy;
+	if (lengthSquared === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+	const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));
+	return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+function edgePoint(r, target) {
+	const c = center(r);
+	const dx = target.x - c.x;
+	const dy = target.y - c.y;
+	if (dx === 0 && dy === 0) return c;
+	const scale = Math.min(dx === 0 ? Infinity : r.w / 2 / Math.abs(dx), dy === 0 ? Infinity : r.h / 2 / Math.abs(dy));
+	return {
+		x: c.x + dx * scale,
+		y: c.y + dy * scale
+	};
+}
+// src/app/canvas/viewport.ts
+var MIN_ZOOM = .1;
+var MAX_ZOOM = 4;
+var Viewport = class {
+	x = 0;
+	y = 0;
+	scale = 1;
+	toWorld(screen) {
+		return {
+			x: screen.x / this.scale + this.x,
+			y: screen.y / this.scale + this.y
+		};
+	}
+	toScreen(world) {
+		return {
+			x: (world.x - this.x) * this.scale,
+			y: (world.y - this.y) * this.scale
+		};
+	}
+	/** Moves the camera by a distance measured in screen pixels. */
+	panBy(dxScreen, dyScreen) {
+		this.x -= dxScreen / this.scale;
+		this.y -= dyScreen / this.scale;
+	}
+	/** Zooms by `factor` while keeping the world point under `anchor` fixed on screen. */
+	zoomAt(anchor, factor) {
+		const before = this.toWorld(anchor);
+		this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.scale * factor));
+		this.x = before.x - anchor.x / this.scale;
+		this.y = before.y - anchor.y / this.scale;
+	}
+	/** The part of the world currently visible on a screen of the given size. */
+	visibleWorldRect(width, height) {
+		return {
+			x: this.x,
+			y: this.y,
+			w: width / this.scale,
+			h: height / this.scale
+		};
+	}
+	/** Centres and scales the camera so `bounds` fills the screen with some margin. */
+	fit(bounds, width, height, margin = 80) {
+		if (bounds.w <= 0 || bounds.h <= 0) {
+			this.scale = 1;
+			this.x = bounds.x - width / 2;
+			this.y = bounds.y - height / 2;
+			return;
+		};
+		const scale = Math.min((width - margin * 2) / bounds.w, (height - margin * 2) / bounds.h, 1.5);
+		this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale));
+		this.x = bounds.x + bounds.w / 2 - width / 2 / this.scale;
+		this.y = bounds.y + bounds.h / 2 - height / 2 / this.scale;
+	}
+};
+// src/app/canvas/geometry.spec.ts
+(0,__vite_ssr_import_1__.describe)("geometry", () => {
+	(0,__vite_ssr_import_1__.it)("builds a rectangle from two corners dragged in any direction", () => {
+		(0,__vite_ssr_import_1__.expect)(rectFromPoints({
+			x: 10,
+			y: 50
+		}, {
+			x: 4,
+			y: 20
+		})).toEqual({
+			x: 4,
+			y: 20,
+			w: 6,
+			h: 30
+		});
+	});
+	(0,__vite_ssr_import_1__.it)("unions rectangles and handles an empty list", () => {
+		(0,__vite_ssr_import_1__.expect)(unionRect([])).toBeNull();
+		(0,__vite_ssr_import_1__.expect)(unionRect([{
+			x: 0,
+			y: 0,
+			w: 10,
+			h: 10
+		}, {
+			x: 20,
+			y: 5,
+			w: 10,
+			h: 10
+		}])).toEqual({
+			x: 0,
+			y: 0,
+			w: 30,
+			h: 15
+		});
+	});
+	(0,__vite_ssr_import_1__.it)("keeps the opposite corner fixed when resizing", () => {
+		const original = {
+			x: 100,
+			y: 100,
+			w: 100,
+			h: 100
+		};
+		(0,__vite_ssr_import_1__.expect)(resizeRect(original, "se", {
+			x: 260,
+			y: 240
+		})).toEqual({
+			x: 100,
+			y: 100,
+			w: 160,
+			h: 140
+		});
+		(0,__vite_ssr_import_1__.expect)(resizeRect(original, "nw", {
+			x: 60,
+			y: 80
+		})).toEqual({
+			x: 60,
+			y: 80,
+			w: 140,
+			h: 120
+		});
+	});
+	(0,__vite_ssr_import_1__.it)("never shrinks below the minimum size or flips inside out", () => {
+		const original = {
+			x: 100,
+			y: 100,
+			w: 100,
+			h: 100
+		};
+		const shrunk = resizeRect(original, "se", {
+			x: 50,
+			y: 50
+		});
+		(0,__vite_ssr_import_1__.expect)(shrunk.w).toBe(MIN_SIZE);
+		(0,__vite_ssr_import_1__.expect)(shrunk.h).toBe(MIN_SIZE);
+		(0,__vite_ssr_import_1__.expect)(shrunk.x).toBe(100);
+	});
+	(0,__vite_ssr_import_1__.it)("measures distance to a segment, including past its ends", () => {
+		(0,__vite_ssr_import_1__.expect)(distanceToSegment({
+			x: 5,
+			y: 3
+		}, {
+			x: 0,
+			y: 0
+		}, {
+			x: 10,
+			y: 0
+		})).toBe(3);
+		(0,__vite_ssr_import_1__.expect)(distanceToSegment({
+			x: 13,
+			y: 4
+		}, {
+			x: 0,
+			y: 0
+		}, {
+			x: 10,
+			y: 0
+		})).toBe(5);
+	});
+	(0,__vite_ssr_import_1__.it)("finds where a line leaves a rectangle", () => {
+		const r = {
+			x: 0,
+			y: 0,
+			w: 100,
+			h: 50
+		};
+		(0,__vite_ssr_import_1__.expect)(edgePoint(r, {
+			x: 500,
+			y: 25
+		})).toEqual({
+			x: 100,
+			y: 25
+		});
+		(0,__vite_ssr_import_1__.expect)(edgePoint(r, {
+			x: 50,
+			y: -500
+		})).toEqual({
+			x: 50,
+			y: 0
+		});
+	});
+	(0,__vite_ssr_import_1__.it)("tests points against rectangles", () => {
+		(0,__vite_ssr_import_1__.expect)(containsPoint({
+			x: 0,
+			y: 0,
+			w: 10,
+			h: 10
+		}, {
+			x: 10,
+			y: 10
+		})).toBe(true);
+		(0,__vite_ssr_import_1__.expect)(containsPoint({
+			x: 0,
+			y: 0,
+			w: 10,
+			h: 10
+		}, {
+			x: 11,
+			y: 5
+		})).toBe(false);
+	});
+});
+(0,__vite_ssr_import_1__.describe)("Viewport", () => {
+	(0,__vite_ssr_import_1__.it)("converts between screen and world coordinates", () => {
+		const view = new Viewport();
+		view.x = 100;
+		view.y = 50;
+		view.scale = 2;
+		(0,__vite_ssr_import_1__.expect)(view.toWorld({
+			x: 20,
+			y: 10
+		})).toEqual({
+			x: 110,
+			y: 55
+		});
+		(0,__vite_ssr_import_1__.expect)(view.toScreen({
+			x: 110,
+			y: 55
+		})).toEqual({
+			x: 20,
+			y: 10
+		});
+	});
+	(0,__vite_ssr_import_1__.it)("keeps the point under the cursor fixed while zooming", () => {
+		const view = new Viewport();
+		const anchor = {
+			x: 300,
+			y: 200
+		};
+		const before = view.toWorld(anchor);
+		view.zoomAt(anchor, 1.5);
+		const after = view.toWorld(anchor);
+		(0,__vite_ssr_import_1__.expect)(after.x).toBeCloseTo(before.x);
+		(0,__vite_ssr_import_1__.expect)(after.y).toBeCloseTo(before.y);
+		(0,__vite_ssr_import_1__.expect)(view.scale).toBeCloseTo(1.5);
+	});
+	(0,__vite_ssr_import_1__.it)("clamps zoom to sensible limits", () => {
+		const view = new Viewport();
+		view.zoomAt({
+			x: 0,
+			y: 0
+		}, 1e3);
+		(0,__vite_ssr_import_1__.expect)(view.scale).toBe(4);
+		view.zoomAt({
+			x: 0,
+			y: 0
+		}, 1e-4);
+		(0,__vite_ssr_import_1__.expect)(view.scale).toBe(.1);
+	});
+	(0,__vite_ssr_import_1__.it)("pans in screen pixels regardless of zoom", () => {
+		const view = new Viewport();
+		view.scale = 2;
+		view.panBy(100, 0);
+		(0,__vite_ssr_import_1__.expect)(view.x).toBe(-50);
+	});
+});
+//# debugId=94edb0a1-f7c3-5c16-bbd0-b515636f912e
+//# sourceMappingURL=spec-app-canvas-geometry.js.map
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJpbXBvcnRzIjoiMiIsIm1hcHBpbmdzIjpmYWxzZSwiZGVwcyI6IjMiLCJkeW5hbWljRGVwcyI6IjQiLCJzdGF0aWNNb2NrcyI6bnVsbCwiaGFzQ292ZXJhZ2VEYXRhIjpmYWxzZX0sIkM6L1Byb2plY3RzL21pcnJvL2FwcHMvd2ViL3NyYy9hcHAvY2FudmFzL2dlb21ldHJ5LnNwZWMudHMiLHsidXJscyI6IjUiLCJpZHMiOiI2In0sWyI3IiwiOCJdLFtdLFsiNyIsIjgiXSx7fSwiL2NodW5rLUNHWkJWNkJELmpzIiwiL0Bmcy9DOi9Qcm9qZWN0cy9taXJyby9ub2RlX21vZHVsZXMvLnBucG0vdml0ZXN0QDUuMS4yX0B0eXBlcytub2RlQDI2XzI2NGUxZDg1YTRjNGIxYmE1ZDYyNWI3MmEwNmM1YzhlL25vZGVfbW9kdWxlcy92aXRlc3QvZGlzdC9pbmRleC5qcyJd
+//# vitestSourceMap={"version":3,"mappings":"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","names":[],"ignoreList":[],"sources":["geometry.spec.ts","geometry.ts","viewport.ts"],"sourcesContent":["import { describe, expect, it } from 'vitest';\nimport {\n  MIN_SIZE,\n  containsPoint,\n  distanceToSegment,\n  edgePoint,\n  rectFromPoints,\n  resizeRect,\n  unionRect,\n} from './geometry';\nimport { Viewport } from './viewport';\n\ndescribe('geometry', () => {\n  it('builds a rectangle from two corners dragged in any direction', () => {\n    expect(rectFromPoints({ x: 10, y: 50 }, { x: 4, y: 20 })).toEqual({ x: 4, y: 20, w: 6, h: 30 });\n  });\n\n  it('unions rectangles and handles an empty list', () => {\n    expect(unionRect([])).toBeNull();\n    expect(\n      unionRect([\n        { x: 0, y: 0, w: 10, h: 10 },\n        { x: 20, y: 5, w: 10, h: 10 },\n      ]),\n    ).toEqual({ x: 0, y: 0, w: 30, h: 15 });\n  });\n\n  it('keeps the opposite corner fixed when resizing', () => {\n    const original = { x: 100, y: 100, w: 100, h: 100 };\n    expect(resizeRect(original, 'se', { x: 260, y: 240 })).toEqual({\n      x: 100,\n      y: 100,\n      w: 160,\n      h: 140,\n    });\n    expect(resizeRect(original, 'nw', { x: 60, y: 80 })).toEqual({ x: 60, y: 80, w: 140, h: 120 });\n  });\n\n  it('never shrinks below the minimum size or flips inside out', () => {\n    const original = { x: 100, y: 100, w: 100, h: 100 };\n    const shrunk = resizeRect(original, 'se', { x: 50, y: 50 });\n    expect(shrunk.w).toBe(MIN_SIZE);\n    expect(shrunk.h).toBe(MIN_SIZE);\n    expect(shrunk.x).toBe(100);\n  });\n\n  it('measures distance to a segment, including past its ends', () => {\n    expect(distanceToSegment({ x: 5, y: 3 }, { x: 0, y: 0 }, { x: 10, y: 0 })).toBe(3);\n    expect(distanceToSegment({ x: 13, y: 4 }, { x: 0, y: 0 }, { x: 10, y: 0 })).toBe(5);\n  });\n\n  it('finds where a line leaves a rectangle', () => {\n    const r = { x: 0, y: 0, w: 100, h: 50 };\n    expect(edgePoint(r, { x: 500, y: 25 })).toEqual({ x: 100, y: 25 });\n    expect(edgePoint(r, { x: 50, y: -500 })).toEqual({ x: 50, y: 0 });\n  });\n\n  it('tests points against rectangles', () => {\n    expect(containsPoint({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 10 })).toBe(true);\n    expect(containsPoint({ x: 0, y: 0, w: 10, h: 10 }, { x: 11, y: 5 })).toBe(false);\n  });\n});\n\ndescribe('Viewport', () => {\n  it('converts between screen and world coordinates', () => {\n    const view = new Viewport();\n    view.x = 100;\n    view.y = 50;\n    view.scale = 2;\n    expect(view.toWorld({ x: 20, y: 10 })).toEqual({ x: 110, y: 55 });\n    expect(view.toScreen({ x: 110, y: 55 })).toEqual({ x: 20, y: 10 });\n  });\n\n  it('keeps the point under the cursor fixed while zooming', () => {\n    const view = new Viewport();\n    const anchor = { x: 300, y: 200 };\n    const before = view.toWorld(anchor);\n    view.zoomAt(anchor, 1.5);\n    const after = view.toWorld(anchor);\n    expect(after.x).toBeCloseTo(before.x);\n    expect(after.y).toBeCloseTo(before.y);\n    expect(view.scale).toBeCloseTo(1.5);\n  });\n\n  it('clamps zoom to sensible limits', () => {\n    const view = new Viewport();\n    view.zoomAt({ x: 0, y: 0 }, 1000);\n    expect(view.scale).toBe(4);\n    view.zoomAt({ x: 0, y: 0 }, 0.0001);\n    expect(view.scale).toBe(0.1);\n  });\n\n  it('pans in screen pixels regardless of zoom', () => {\n    const view = new Viewport();\n    view.scale = 2;\n    view.panBy(100, 0);\n    expect(view.x).toBe(-50);\n  });\n});\n","import type { BoardObject } from '@mirro/shared';\n\n/** Everything here works in world coordinates unless a name says \"screen\". */\n\nexport interface Point {\n  x: number;\n  y: number;\n}\n\nexport interface Rect {\n  x: number;\n  y: number;\n  w: number;\n  h: number;\n}\n\nexport type HandleName = 'nw' | 'ne' | 'se' | 'sw';\n\nexport const HANDLE_NAMES: readonly HandleName[] = ['nw', 'ne', 'se', 'sw'];\n\n/** Smallest an object may be resized to. */\nexport const MIN_SIZE = 24;\n\n/** Height of a frame's title strip, which is the part of a frame you can grab. */\nexport const FRAME_HEADER = 28;\n\nexport const rectOf = (o: Pick<BoardObject, 'x' | 'y' | 'w' | 'h'>): Rect => ({\n  x: o.x,\n  y: o.y,\n  w: o.w,\n  h: o.h,\n});\n\nexport const center = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });\n\nexport const containsPoint = (r: Rect, p: Point): boolean =>\n  p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;\n\nexport const intersects = (a: Rect, b: Rect): boolean =>\n  a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y;\n\n/** Rectangle spanning two corner points, whichever way the drag went. */\nexport function rectFromPoints(a: Point, b: Point): Rect {\n  return {\n    x: Math.min(a.x, b.x),\n    y: Math.min(a.y, b.y),\n    w: Math.abs(a.x - b.x),\n    h: Math.abs(a.y - b.y),\n  };\n}\n\nexport function unionRect(rects: readonly Rect[]): Rect | null {\n  if (rects.length === 0) return null;\n  let minX = Infinity;\n  let minY = Infinity;\n  let maxX = -Infinity;\n  let maxY = -Infinity;\n  for (const r of rects) {\n    minX = Math.min(minX, r.x);\n    minY = Math.min(minY, r.y);\n    maxX = Math.max(maxX, r.x + r.w);\n    maxY = Math.max(maxY, r.y + r.h);\n  }\n  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };\n}\n\nexport function handlePosition(r: Rect, handle: HandleName): Point {\n  return {\n    x: handle === 'nw' || handle === 'sw' ? r.x : r.x + r.w,\n    y: handle === 'nw' || handle === 'ne' ? r.y : r.y + r.h,\n  };\n}\n\n/**\n * Returns the rectangle after dragging `handle` to `to`. The opposite corner stays\n * put; the result never gets smaller than MIN_SIZE and never flips inside out.\n */\nexport function resizeRect(original: Rect, handle: HandleName, to: Point): Rect {\n  const anchor = handlePosition(original, oppositeHandle(handle));\n  let x = to.x;\n  let y = to.y;\n\n  const dx = x - anchor.x;\n  const dy = y - anchor.y;\n  const signX = handle === 'nw' || handle === 'sw' ? -1 : 1;\n  const signY = handle === 'nw' || handle === 'ne' ? -1 : 1;\n  if (dx * signX < MIN_SIZE) x = anchor.x + signX * MIN_SIZE;\n  if (dy * signY < MIN_SIZE) y = anchor.y + signY * MIN_SIZE;\n\n  return rectFromPoints(anchor, { x, y });\n}\n\nfunction oppositeHandle(handle: HandleName): HandleName {\n  const opposites: Record<HandleName, HandleName> = { nw: 'se', ne: 'sw', se: 'nw', sw: 'ne' };\n  return opposites[handle];\n}\n\n/** Distance from point `p` to the line segment `a`-`b`. */\nexport function distanceToSegment(p: Point, a: Point, b: Point): number {\n  const dx = b.x - a.x;\n  const dy = b.y - a.y;\n  const lengthSquared = dx * dx + dy * dy;\n  if (lengthSquared === 0) return Math.hypot(p.x - a.x, p.y - a.y);\n  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));\n  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));\n}\n\n/**\n * Where the line from the middle of `r` towards `target` leaves the rectangle.\n * Used so a connector touches the edge of a shape instead of its centre.\n */\nexport function edgePoint(r: Rect, target: Point): Point {\n  const c = center(r);\n  const dx = target.x - c.x;\n  const dy = target.y - c.y;\n  if (dx === 0 && dy === 0) return c;\n  const scale = Math.min(\n    dx === 0 ? Infinity : r.w / 2 / Math.abs(dx),\n    dy === 0 ? Infinity : r.h / 2 / Math.abs(dy),\n  );\n  return { x: c.x + dx * scale, y: c.y + dy * scale };\n}\n","import type { Point, Rect } from './geometry';\n\nexport const MIN_ZOOM = 0.1;\nexport const MAX_ZOOM = 4;\n\n/**\n * The camera over the infinite board. `x` and `y` are the world coordinates shown at\n * the top-left corner of the screen, and `scale` is screen pixels per world unit.\n * The board itself has no edges: panning and zooming only move this window.\n */\nexport class Viewport {\n  x = 0;\n  y = 0;\n  scale = 1;\n\n  toWorld(screen: Point): Point {\n    return { x: screen.x / this.scale + this.x, y: screen.y / this.scale + this.y };\n  }\n\n  toScreen(world: Point): Point {\n    return { x: (world.x - this.x) * this.scale, y: (world.y - this.y) * this.scale };\n  }\n\n  /** Moves the camera by a distance measured in screen pixels. */\n  panBy(dxScreen: number, dyScreen: number): void {\n    this.x -= dxScreen / this.scale;\n    this.y -= dyScreen / this.scale;\n  }\n\n  /** Zooms by `factor` while keeping the world point under `anchor` fixed on screen. */\n  zoomAt(anchor: Point, factor: number): void {\n    const before = this.toWorld(anchor);\n    this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.scale * factor));\n    this.x = before.x - anchor.x / this.scale;\n    this.y = before.y - anchor.y / this.scale;\n  }\n\n  /** The part of the world currently visible on a screen of the given size. */\n  visibleWorldRect(width: number, height: number): Rect {\n    return { x: this.x, y: this.y, w: width / this.scale, h: height / this.scale };\n  }\n\n  /** Centres and scales the camera so `bounds` fills the screen with some margin. */\n  fit(bounds: Rect, width: number, height: number, margin = 80): void {\n    if (bounds.w <= 0 || bounds.h <= 0) {\n      this.scale = 1;\n      this.x = bounds.x - width / 2;\n      this.y = bounds.y - height / 2;\n      return;\n    }\n    const scale = Math.min((width - margin * 2) / bounds.w, (height - margin * 2) / bounds.h, 1.5);\n    this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale));\n    this.x = bounds.x + bounds.w / 2 - width / 2 / this.scale;\n    this.y = bounds.y + bounds.h / 2 - height / 2 / this.scale;\n  }\n}\n"],"file":"/src/app/canvas/geometry.spec.ts"}
