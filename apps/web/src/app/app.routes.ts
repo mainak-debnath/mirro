@@ -20,6 +20,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/boards/boards-page').then((m) => m.BoardsPage),
   },
   {
+    path: 'boards/:boardId',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/board/board-page').then((m) => m.BoardPage),
+  },
+  {
     path: 'join/:token',
     canActivate: [authGuard],
     loadComponent: () => import('./features/boards/join-page').then((m) => m.JoinPage),
