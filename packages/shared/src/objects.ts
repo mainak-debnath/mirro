@@ -13,7 +13,8 @@ export const OBJECT_TYPES = ['sticky', 'rect', 'ellipse', 'text', 'connector', '
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 const coordinate = z.number().finite();
-const size = z.number().finite().positive();
+// Zero is allowed: a straight connector has no height.
+const size = z.number().finite().min(0);
 
 export const objectTypeSchema = z.enum(OBJECT_TYPES);
 

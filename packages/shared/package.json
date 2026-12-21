@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "yjs": "^13.6.33",
     "zod": "^4.6.7"
   }
 }
