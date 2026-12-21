@@ -1,4 +1,8 @@
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { RoomManager, type RoomManagerOptions } from './realtime/room-manager.js';
+import { BoardDocumentsRepository } from './repositories/board-documents.js';
+import { realtimeRoutes } from './routes/realtime.js';
 import { createAuthenticate } from './auth/authenticate.js';
 import { createTokenService } from './auth/tokens.js';
 import type { Config } from './config.js';
@@ -22,6 +26,8 @@ import { WorkspaceService } from './services/workspaces.js';
 export interface AppDeps {
   config: Config;
   db: Db;
+  /** Tuning for live rooms; tests shorten these. */
+  roomOptions?: RoomManagerOptions;
 }
 
 /**
@@ -32,14 +38,18 @@ export interface AppDeps {
  * This function is also the composition root: the one place that creates
  * repositories and services and hands each its dependencies.
  */
-export function buildApp({ config, db }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
   });
   registerErrorHandler(app);
   app.decorateRequest('user', null);
 
+  const rooms = new RoomManager(new BoardDocumentsRepository(db), roomOptions);
+
+  // Live rooms must be saved before the database goes away, so one hook does both in order.
   app.addHook('onClose', async () => {
+    await rooms.shutdown();
     await db.close();
   });
 
@@ -54,6 +64,9 @@ export function buildApp({ config, db }: AppDeps): FastifyInstance {
   const workspaceService = new WorkspaceService(workspaces, boards);
   const boardService = new BoardService(boards, users, access);
   const shareLinkService = new ShareLinkService(new ShareLinksRepository(db), boards, access);
+
+  app.register(websocket, { options: { maxPayload: 16 * 1024 * 1024 } });
+  app.register(realtimeRoutes({ rooms, tokens, users, access }));
 
   app.register(healthRoutes, { prefix: '/api' });
   app.register(authRoutes({ authService, authenticate }), { prefix: '/api/auth' });
