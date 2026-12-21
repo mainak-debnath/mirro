@@ -1,40 +1,4 @@
 <div class="board-screen">
-  <header class="bar">
-    <a class="back" routerLink="/boards" title="All boards">←</a>
-    @if (board(); as b) {
-    <input
-      class="title"
-      [value]="b.title"
-      [readOnly]="!canEdit()"
-      (change)="rename($any($event.target).value)"
-      aria-label="Board title"
-    />
-    }
-    <span class="role" data-testid="role">{{ role() }}</span>
-    <span class="spacer"></span>
-
-    <span
-      class="status"
-      [class.live]="status() === 'connected'"
-      [class.warn]="status() !== 'connected'"
-      data-testid="status"
-    >
-      {{ statusText() }}
-    </span>
-
-    <div class="peers">
-      @for (peer of peers(); track peer.clientId) {
-      <span class="peer" [style.background]="peer.user.color" [title]="peer.user.name">
-        {{ peer.user.name.charAt(0).toUpperCase() }}
-      </span>
-      }
-    </div>
-
-    @if (isOwner()) {
-    <button class="btn primary" type="button" (click)="openShare()">Share</button>
-    }
-  </header>
-
   <div class="stage">
     <canvas #canvas tabindex="0" class="canvas" data-testid="canvas"></canvas>
 
@@ -42,52 +6,60 @@
       #editor
       class="editor"
       [class.visible]="editing()"
+      aria-label="Edit text"
       (input)="onEditorInput($event)"
       (blur)="onEditorBlur()"
       (keydown)="onEditorKey($event)"
     ></textarea>
 
-    <nav class="tools" aria-label="Tools">
-      @for (t of tools; track t.id) {
-      <button
-        type="button"
-        class="tool"
-        [class.active]="tool() === t.id"
-        [disabled]="t.needsEdit && !canEdit()"
-        [title]="t.label + ' (' + t.key + ')'"
-        [attr.data-testid]="'tool-' + t.id"
-        (click)="pick(t.id)"
+    <!-- top left: where am I -->
+    <header class="chip top-left">
+      <a class="icon-btn" routerLink="/boards" title="All boards" aria-label="All boards">
+        <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+      </a>
+      @if (board(); as b) {
+      <input
+        class="title"
+        [value]="b.title"
+        [readOnly]="!canEdit()"
+        (change)="rename($any($event.target).value)"
+        (keydown.enter)="$any($event.target).blur()"
+        aria-label="Board title"
+      />
+      }
+      <span class="role" data-testid="role">{{ role() }}</span>
+    </header>
+
+    <!-- top right: who is here -->
+    <div class="top-right">
+      <span
+        class="chip status"
+        [class.live]="status() === 'connected'"
+        [class.warn]="status() !== 'connected'"
+        data-testid="status"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path [attr.d]="t.path" />
-        </svg>
+        <i></i>{{ statusText() }}
+      </span>
+
+      @if (peers().length > 0) {
+      <div class="chip peers">
+        @for (peer of peers(); track peer.clientId) {
+        <span class="peer" [style.background]="peer.user.color" [title]="peer.user.name">
+          {{ peer.user.name.charAt(0).toUpperCase() }}
+        </span>
+        }
+      </div>
+      } @if (isOwner()) {
+      <button class="btn primary" type="button" (click)="openShare()">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" /></svg>
+        Share
       </button>
       }
-    </nav>
-
-    <div class="history">
-      <button
-        type="button"
-        class="btn"
-        [disabled]="!canEdit() || !canUndo()"
-        (click)="undo()"
-        title="Undo (Ctrl+Z)"
-      >
-        Undo
-      </button>
-      <button
-        type="button"
-        class="btn"
-        [disabled]="!canEdit() || !canRedo()"
-        (click)="redo()"
-        title="Redo (Ctrl+Shift+Z)"
-      >
-        Redo
-      </button>
     </div>
 
+    <!-- selection inspector -->
     @if (canEdit() && selectionSize() > 0) {
-    <div class="inspector">
+    <div class="chip inspector">
       @if (hasColorTarget()) { @for (color of colors; track color) {
       <button
         type="button"
@@ -96,23 +68,101 @@
         [attr.aria-label]="'Colour ' + color"
         (click)="setColor(color)"
       ></button>
-      } }
-      <button type="button" class="btn danger" (click)="deleteSelected()">Delete</button>
+      }
+      <span class="sep"></span>
+      }
+      <button
+        type="button"
+        class="icon-btn danger"
+        (click)="deleteSelected()"
+        title="Delete (Del)"
+        aria-label="Delete"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" />
+        </svg>
+      </button>
     </div>
     }
 
-    <div class="zoom">
-      <button type="button" class="btn" (click)="zoomOut()" aria-label="Zoom out">−</button>
-      <button type="button" class="btn level" (click)="fit()" title="Fit board to screen">
-        {{ zoomPercent() }}%
+    <!-- bottom: tool dock -->
+    <nav class="chip dock" aria-label="Tools">
+      @for (t of tools; track t.id) { @if (t.groupStart) {
+      <span class="sep"></span>
+      }
+      <button
+        type="button"
+        class="tool"
+        [class.active]="tool() === t.id"
+        [disabled]="t.needsEdit && !canEdit()"
+        [attr.data-tip]="t.label + '  ' + t.key"
+        [attr.aria-label]="t.label"
+        [attr.data-testid]="'tool-' + t.id"
+        (click)="pick(t.id)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.path" /></svg>
       </button>
-      <button type="button" class="btn" (click)="zoomIn()" aria-label="Zoom in">+</button>
+      }
+    </nav>
+
+    <!-- bottom left: history -->
+    <div class="chip corner-left">
+      <button
+        type="button"
+        class="icon-btn"
+        [disabled]="!canEdit() || !canUndo()"
+        (click)="undo()"
+        data-tip="Undo  Ctrl+Z"
+        aria-label="Undo"
+      >
+        <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></svg>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        [disabled]="!canEdit() || !canRedo()"
+        (click)="redo()"
+        data-tip="Redo  Ctrl+Shift+Z"
+        aria-label="Redo"
+      >
+        <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></svg>
+      </button>
     </div>
 
-    @if (!role() && !error()) {
-    <div class="overlay">Opening board…</div>
+    <!-- bottom right: zoom -->
+    <div class="chip corner-right">
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="zoomOut()"
+        aria-label="Zoom out"
+        data-tip="Zoom out  −"
+      >
+        <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+      </button>
+      <button type="button" class="zoom-level" (click)="fit()" data-tip="Fit to screen  0">
+        {{ zoomPercent() }}%
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="zoomIn()"
+        aria-label="Zoom in"
+        data-tip="Zoom in  +"
+      >
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </div>
+
+    @if (canEdit() && ready() && objectCount() === 0) {
+    <div class="hint">
+      <strong>A blank canvas</strong>
+      <span>Press <kbd>S</kbd> for a sticky note, or double-click anywhere to add one.</span>
+    </div>
+    } @if (!role() && !error()) {
+    <div class="overlay"><span class="spinner"></span>Opening board…</div>
     } @else if (role() && !ready() && status() !== 'denied') {
-    <div class="overlay">Loading board…</div>
+    <div class="overlay"><span class="spinner"></span>Loading board…</div>
     } @if (error()) {
     <div class="overlay">
       <p class="error">{{ error() }}</p>
@@ -134,11 +184,12 @@
       role="dialog"
       aria-label="Share board"
     >
-      <h2>Share board</h2>
+      <h2>Share “{{ board()?.title }}”</h2>
+      <p class="sub">Anyone with the link joins with the role you choose.</p>
 
-      <h3>Invite with a link</h3>
       <div class="row">
         <select
+          class="input"
           [ngModel]="shareRole()"
           (ngModelChange)="shareRole.set($event)"
           aria-label="Role for link"
@@ -151,9 +202,14 @@
       </div>
       @if (shareUrl()) {
       <div class="row">
-        <input class="link" readonly [value]="shareUrl()" (focus)="$any($event.target).select()" />
+        <input
+          class="input link"
+          readonly
+          [value]="shareUrl()"
+          (focus)="$any($event.target).select()"
+        />
         <button class="btn" type="button" (click)="copyLink()">
-          {{ copied() ? 'Copied' : 'Copy' }}
+          {{ copied() ? 'Copied ✓' : 'Copy' }}
         </button>
       </div>
       }
@@ -162,8 +218,13 @@
       <ul class="members">
         @for (member of members(); track member.userId) {
         <li>
-          <span>{{ member.displayName }} <small>{{ member.email }}</small></span>
+          <span class="avatar sm">{{ member.displayName.charAt(0).toUpperCase() }}</span>
+          <span class="who">
+            {{ member.displayName }}
+            <small>{{ member.email }}</small>
+          </span>
           <select
+            class="input small"
             [ngModel]="member.role"
             (ngModelChange)="changeRole(member, $event)"
             aria-label="Role for {{ member.displayName }}"
