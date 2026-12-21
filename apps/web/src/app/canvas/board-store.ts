@@ -269,7 +269,19 @@ export class BoardStore {
 
   private refresh(id: string): void {
     const map = this.objectsMap.get(id);
-    if (map) this.cache.set(id, { ...(map.toJSON() as Omit<BoardObject, 'id'>), id });
+    if (!map) return;
+    const fresh = { ...(map.toJSON() as Omit<BoardObject, 'id'>), id } as BoardObject;
+    const existing = this.cache.get(id);
+    if (!existing) {
+      this.cache.set(id, fresh);
+      return;
+    }
+    // Update in place: the sorted draw list holds the same object, so replacing it
+    // would leave the renderer drawing the old position until the next re-sort.
+    for (const key of Object.keys(existing)) {
+      if (!(key in fresh)) delete (existing as unknown as Record<string, unknown>)[key];
+    }
+    Object.assign(existing, fresh);
   }
 }
 
