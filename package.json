@@ -1,0 +1,18 @@
+{
+  "name": "mirro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Realtime collaborative whiteboard with an AI facilitator",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  }
+}
