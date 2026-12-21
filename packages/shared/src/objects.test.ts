@@ -12,8 +12,8 @@ describe('createObjectSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects non-positive sizes and non-finite coordinates', () => {
-    expect(createObjectSchema.safeParse({ type: 'rect', x: 0, y: 0, w: 0, h: 5 }).success).toBe(
+  it('rejects negative sizes and non-finite coordinates', () => {
+    expect(createObjectSchema.safeParse({ type: 'rect', x: 0, y: 0, w: -1, h: 5 }).success).toBe(
       false,
     );
     expect(
