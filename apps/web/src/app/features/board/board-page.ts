@@ -1,0 +1,353 @@
+import {
+  Component,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+  type ElementRef,
+  type OnDestroy,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { can } from '@mirro/shared';
+import { firstValueFrom } from 'rxjs';
+import { ApiService, errorMessage } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import type { Board, BoardMember, Role, ShareLink } from '../../core/models';
+import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
+import { CanvasController, type Tool } from '../../canvas/canvas-controller';
+import { FILL_COLORS, colorForUser } from '../../canvas/palette';
+
+interface ToolDef {
+  id: Tool;
+  label: string;
+  key: string;
+  /** SVG path drawn in a 24x24 box. */
+  path: string;
+  needsEdit: boolean;
+}
+
+const TOOLS: readonly ToolDef[] = [
+  { id: 'select', label: 'Select', key: 'V', path: 'M5 3l14 7-6 2-2 6z', needsEdit: false },
+  { id: 'hand', label: 'Pan', key: 'H', path: 'M12 3v18M3 12h18', needsEdit: false },
+  {
+    id: 'sticky',
+    label: 'Sticky note',
+    key: 'S',
+    path: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
+    needsEdit: true,
+  },
+  { id: 'rect', label: 'Rectangle', key: 'R', path: 'M4 6h16v12H4z', needsEdit: true },
+  {
+    id: 'ellipse',
+    label: 'Ellipse',
+    key: 'O',
+    path: 'M3 12a9 6 0 1018 0 9 6 0 10-18 0',
+    needsEdit: true,
+  },
+  { id: 'text', label: 'Text', key: 'T', path: 'M5 6h14M12 6v13M9 19h6', needsEdit: true },
+  { id: 'connector', label: 'Connector', key: 'C', path: 'M5 19L19 5M11 5h8v8', needsEdit: true },
+  {
+    id: 'frame',
+    label: 'Frame',
+    key: 'F',
+    path: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4',
+    needsEdit: true,
+  },
+];
+
+const STATUS_TEXT: Record<ConnectionStatus, string> = {
+  connecting: 'Connecting…',
+  connected: 'Live',
+  offline: 'Offline · changes are saved on this device',
+  denied: 'No access',
+};
+
+/**
+ * The whiteboard screen. Angular only provides the chrome here (toolbar, dialogs, status);
+ * the canvas itself is drawn and driven by the framework-independent CanvasController.
+ */
+@Component({
+  selector: 'app-board-page',
+  imports: [FormsModule, RouterLink],
+  templateUrl: './board-page.html',
+  styleUrl: './board-page.css',
+})
+export class BoardPage implements OnDestroy {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+
+  /** Bound from the `:boardId` route parameter. */
+  readonly boardId = input.required<string>();
+
+  private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly editorRef = viewChild<ElementRef<HTMLTextAreaElement>>('editor');
+
+  private store: BoardStore | null = null;
+  private controller: CanvasController | null = null;
+  private lastEditingId: string | null = null;
+
+  readonly tools = TOOLS;
+  readonly colors = FILL_COLORS;
+
+  readonly board = signal<Board | null>(null);
+  readonly role = signal<Role | null>(null);
+  readonly error = signal('');
+
+  readonly status = signal<ConnectionStatus>('connecting');
+  readonly ready = signal(false);
+  readonly tool = signal<Tool>('select');
+  readonly selectionSize = signal(0);
+  readonly hasColorTarget = signal(false);
+  readonly zoomPercent = signal(100);
+  readonly canUndo = signal(false);
+  readonly canRedo = signal(false);
+  readonly peers = signal<Presence[]>([]);
+  readonly editing = signal(false);
+
+  readonly statusText = computed(() => STATUS_TEXT[this.status()]);
+  readonly canEdit = computed(() => {
+    const role = this.role();
+    return role ? can(role, 'board:edit') : false;
+  });
+  readonly isOwner = computed(() => this.role() === 'owner');
+
+  readonly shareOpen = signal(false);
+  readonly members = signal<BoardMember[]>([]);
+  readonly shareRole = signal<ShareLink['role']>('editor');
+  readonly shareUrl = signal('');
+  readonly copied = signal(false);
+
+  constructor() {
+    afterNextRender(() => void this.init());
+  }
+
+  private async init(): Promise<void> {
+    const user = this.auth.user();
+    const token = this.auth.token();
+    try {
+      await this.auth.restore();
+      const { board, role } = await firstValueFrom(this.api.getBoard(this.boardId()));
+      this.board.set(board);
+      this.role.set(role);
+    } catch (error) {
+      this.error.set(errorMessage(error));
+      return;
+    }
+
+    const me = this.auth.user() ?? user;
+    if (!me || !token) return;
+
+    const wsProtocol = location.protocol === 'https:' ? 'wss' : 'ws';
+    this.store = new BoardStore({
+      boardId: this.boardId(),
+      token,
+      user: { id: me.id, name: me.displayName, color: colorForUser(me.id) },
+      wsUrl: `${wsProtocol}://${location.host}/ws`,
+    });
+    this.controller = new CanvasController(this.canvasRef().nativeElement, this.store, {
+      stateChanged: () => this.syncUi(),
+      framePainted: () => this.positionEditor(),
+    });
+    this.controller.canEdit = this.canEdit();
+    this.store.subscribe(() => this.syncUi());
+    this.store.onPresenceChange(() => this.peers.set(this.store?.presence() ?? []));
+
+    // A handle for automated checks and for debugging in the browser console.
+    (window as unknown as { __mirro: unknown }).__mirro = {
+      objects: () => this.store?.objects() ?? [],
+      status: () => this.store?.connectionStatus,
+      selection: () => [...(this.controller?.selection ?? [])],
+    };
+
+    this.syncUi();
+    // Show everything once the first content has arrived.
+    const fitOnce = this.store.subscribe(() => {
+      if (this.store?.isReady) {
+        fitOnce();
+        this.controller?.fitToContent();
+      }
+    });
+  }
+
+  // ---- toolbar actions -------------------------------------------------------
+
+  pick(tool: Tool): void {
+    this.controller?.setTool(tool);
+  }
+
+  undo(): void {
+    this.store?.undo();
+  }
+
+  redo(): void {
+    this.store?.redo();
+  }
+
+  zoomIn(): void {
+    this.controller?.zoomBy(1.25);
+  }
+
+  zoomOut(): void {
+    this.controller?.zoomBy(0.8);
+  }
+
+  fit(): void {
+    this.controller?.fitToContent();
+  }
+
+  setColor(color: string): void {
+    this.controller?.setSelectionColor(color);
+  }
+
+  deleteSelected(): void {
+    this.controller?.deleteSelection();
+  }
+
+  // ---- text editing overlay --------------------------------------------------
+
+  onEditorInput(event: Event): void {
+    this.controller?.setEditingText((event.target as HTMLTextAreaElement).value);
+  }
+
+  onEditorBlur(): void {
+    this.controller?.finishEditing();
+  }
+
+  onEditorKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      this.controller?.finishEditing();
+      this.canvasRef().nativeElement.focus();
+    }
+  }
+
+  /** Keeps the textarea exactly over the object being edited, at the current zoom. */
+  private positionEditor(): void {
+    const editor = this.editorRef()?.nativeElement;
+    const rect = this.controller?.editRect();
+    if (!editor || !rect) return;
+    const { object, scale } = rect;
+    const baseFont = object.type === 'text' ? 20 : object.type === 'frame' ? 15 : 16;
+    const padding = (object.type === 'sticky' ? 12 : object.type === 'frame' ? 10 : 6) * scale;
+
+    Object.assign(editor.style, {
+      left: `${rect.x}px`,
+      top: `${rect.y}px`,
+      width: `${rect.w}px`,
+      height: `${rect.h}px`,
+      fontSize: `${baseFont * scale}px`,
+      padding: `${padding}px`,
+      background:
+        object.type === 'sticky' ? (object.color ?? FILL_COLORS[0]) : 'rgba(255,255,255,0.92)',
+      textAlign: object.type === 'rect' || object.type === 'ellipse' ? 'center' : 'left',
+    });
+  }
+
+  // ---- title -----------------------------------------------------------------
+
+  async rename(title: string): Promise<void> {
+    const board = this.board();
+    const trimmed = title.trim();
+    if (!board || !trimmed || trimmed === board.title || !this.canEdit()) return;
+    try {
+      const { board: updated } = await firstValueFrom(this.api.renameBoard(board.id, trimmed));
+      this.board.set(updated);
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  // ---- sharing ---------------------------------------------------------------
+
+  async openShare(): Promise<void> {
+    this.shareOpen.set(true);
+    this.shareUrl.set('');
+    this.copied.set(false);
+    await this.loadMembers();
+  }
+
+  closeShare(): void {
+    this.shareOpen.set(false);
+  }
+
+  async createLink(): Promise<void> {
+    try {
+      const { link } = await firstValueFrom(
+        this.api.createShareLink(this.boardId(), this.shareRole()),
+      );
+      this.shareUrl.set(`${location.origin}/join/${link.token}`);
+      this.copied.set(false);
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  async copyLink(): Promise<void> {
+    await navigator.clipboard.writeText(this.shareUrl());
+    this.copied.set(true);
+  }
+
+  async changeRole(member: BoardMember, role: Role): Promise<void> {
+    try {
+      await firstValueFrom(this.api.setMemberRole(this.boardId(), member.userId, role));
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+    await this.loadMembers();
+  }
+
+  private async loadMembers(): Promise<void> {
+    try {
+      this.members.set((await firstValueFrom(this.api.listMembers(this.boardId()))).members);
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  // ---- keeping signals in step with the engine --------------------------------
+
+  private syncUi(): void {
+    const { store, controller } = this;
+    if (!store || !controller) return;
+
+    this.status.set(store.connectionStatus);
+    this.ready.set(store.isReady);
+    this.tool.set(controller.tool);
+    this.selectionSize.set(controller.selection.size);
+    this.zoomPercent.set(Math.round(controller.view.scale * 100));
+    this.canUndo.set(store.canUndo);
+    this.canRedo.set(store.canRedo);
+    this.peers.set(store.presence());
+    this.hasColorTarget.set(
+      controller
+        .selectedObjects()
+        .some((o) => o.type === 'sticky' || o.type === 'rect' || o.type === 'ellipse'),
+    );
+
+    const editingId = controller.editingId;
+    this.editing.set(editingId !== null);
+    if (editingId !== this.lastEditingId) {
+      this.lastEditingId = editingId;
+      if (editingId) setTimeout(() => this.focusEditor(editingId));
+    }
+  }
+
+  private focusEditor(objectId: string): void {
+    const editor = this.editorRef()?.nativeElement;
+    const object = this.store?.get(objectId);
+    if (!editor || !object) return;
+    editor.value = object.text;
+    this.positionEditor();
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+  }
+
+  ngOnDestroy(): void {
+    this.controller?.destroy();
+    this.store?.destroy();
+    delete (window as unknown as { __mirro?: unknown }).__mirro;
+  }
+}

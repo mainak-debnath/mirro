@@ -28,6 +28,13 @@ const objectFields = {
   color: z.string().max(32).optional(),
   /** Stacking order, a fractional-index string so inserts never reorder others. */
   z: z.string().max(64).optional(),
+  /**
+   * Connector end point. A connector starts at (x, y) and ends at (x2, y2); width and
+   * height cannot be negative, so they only describe its bounding box. When x2/y2 are
+   * missing (for example a connector created over REST) the end is (x + w, y + h).
+   */
+  x2: coordinate.optional(),
+  y2: coordinate.optional(),
   /** Connector endpoints: ids of the objects it is attached to. */
   fromId: z.string().max(64).optional(),
   toId: z.string().max(64).optional(),

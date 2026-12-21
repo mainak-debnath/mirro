@@ -1,0 +1,186 @@
+<div class="board-screen">
+  <header class="bar">
+    <a class="back" routerLink="/boards" title="All boards">←</a>
+    @if (board(); as b) {
+    <input
+      class="title"
+      [value]="b.title"
+      [readOnly]="!canEdit()"
+      (change)="rename($any($event.target).value)"
+      aria-label="Board title"
+    />
+    }
+    <span class="role" data-testid="role">{{ role() }}</span>
+    <span class="spacer"></span>
+
+    <span
+      class="status"
+      [class.live]="status() === 'connected'"
+      [class.warn]="status() !== 'connected'"
+      data-testid="status"
+    >
+      {{ statusText() }}
+    </span>
+
+    <div class="peers">
+      @for (peer of peers(); track peer.clientId) {
+      <span class="peer" [style.background]="peer.user.color" [title]="peer.user.name">
+        {{ peer.user.name.charAt(0).toUpperCase() }}
+      </span>
+      }
+    </div>
+
+    @if (isOwner()) {
+    <button class="btn primary" type="button" (click)="openShare()">Share</button>
+    }
+  </header>
+
+  <div class="stage">
+    <canvas #canvas tabindex="0" class="canvas" data-testid="canvas"></canvas>
+
+    <textarea
+      #editor
+      class="editor"
+      [class.visible]="editing()"
+      (input)="onEditorInput($event)"
+      (blur)="onEditorBlur()"
+      (keydown)="onEditorKey($event)"
+    ></textarea>
+
+    <nav class="tools" aria-label="Tools">
+      @for (t of tools; track t.id) {
+      <button
+        type="button"
+        class="tool"
+        [class.active]="tool() === t.id"
+        [disabled]="t.needsEdit && !canEdit()"
+        [title]="t.label + ' (' + t.key + ')'"
+        [attr.data-testid]="'tool-' + t.id"
+        (click)="pick(t.id)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path [attr.d]="t.path" />
+        </svg>
+      </button>
+      }
+    </nav>
+
+    <div class="history">
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!canEdit() || !canUndo()"
+        (click)="undo()"
+        title="Undo (Ctrl+Z)"
+      >
+        Undo
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!canEdit() || !canRedo()"
+        (click)="redo()"
+        title="Redo (Ctrl+Shift+Z)"
+      >
+        Redo
+      </button>
+    </div>
+
+    @if (canEdit() && selectionSize() > 0) {
+    <div class="inspector">
+      @if (hasColorTarget()) { @for (color of colors; track color) {
+      <button
+        type="button"
+        class="swatch"
+        [style.background]="color"
+        [attr.aria-label]="'Colour ' + color"
+        (click)="setColor(color)"
+      ></button>
+      } }
+      <button type="button" class="btn danger" (click)="deleteSelected()">Delete</button>
+    </div>
+    }
+
+    <div class="zoom">
+      <button type="button" class="btn" (click)="zoomOut()" aria-label="Zoom out">−</button>
+      <button type="button" class="btn level" (click)="fit()" title="Fit board to screen">
+        {{ zoomPercent() }}%
+      </button>
+      <button type="button" class="btn" (click)="zoomIn()" aria-label="Zoom in">+</button>
+    </div>
+
+    @if (!role() && !error()) {
+    <div class="overlay">Opening board…</div>
+    } @else if (role() && !ready() && status() !== 'denied') {
+    <div class="overlay">Loading board…</div>
+    } @if (error()) {
+    <div class="overlay">
+      <p class="error">{{ error() }}</p>
+      <a class="btn" routerLink="/boards">Back to my boards</a>
+    </div>
+    } @if (status() === 'denied') {
+    <div class="overlay">
+      <p class="error">You no longer have access to this board.</p>
+      <a class="btn" routerLink="/boards">Back to my boards</a>
+    </div>
+    }
+  </div>
+
+  @if (shareOpen()) {
+  <div class="backdrop" (click)="closeShare()" (keydown.escape)="closeShare()" role="presentation">
+    <section
+      class="dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-label="Share board"
+    >
+      <h2>Share board</h2>
+
+      <h3>Invite with a link</h3>
+      <div class="row">
+        <select
+          [ngModel]="shareRole()"
+          (ngModelChange)="shareRole.set($event)"
+          aria-label="Role for link"
+        >
+          <option value="editor">Can edit</option>
+          <option value="commenter">Can comment</option>
+          <option value="viewer">Can view</option>
+        </select>
+        <button class="btn primary" type="button" (click)="createLink()">Create link</button>
+      </div>
+      @if (shareUrl()) {
+      <div class="row">
+        <input class="link" readonly [value]="shareUrl()" (focus)="$any($event.target).select()" />
+        <button class="btn" type="button" (click)="copyLink()">
+          {{ copied() ? 'Copied' : 'Copy' }}
+        </button>
+      </div>
+      }
+
+      <h3>People with access</h3>
+      <ul class="members">
+        @for (member of members(); track member.userId) {
+        <li>
+          <span>{{ member.displayName }} <small>{{ member.email }}</small></span>
+          <select
+            [ngModel]="member.role"
+            (ngModelChange)="changeRole(member, $event)"
+            aria-label="Role for {{ member.displayName }}"
+          >
+            <option value="owner">Owner</option>
+            <option value="editor">Editor</option>
+            <option value="commenter">Commenter</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </li>
+        }
+      </ul>
+
+      <div class="actions">
+        <button class="btn" type="button" (click)="closeShare()">Done</button>
+      </div>
+    </section>
+  </div>
+  }
+</div>

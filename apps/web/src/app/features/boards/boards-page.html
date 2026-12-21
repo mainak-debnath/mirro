@@ -1,0 +1,71 @@
+<header class="top">
+  <strong class="logo">Mirro</strong>
+  <span class="spacer"></span>
+  <span class="who">{{ auth.user()?.displayName }}</span>
+  <button class="btn" type="button" (click)="auth.logout()">Sign out</button>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <h2>Workspaces</h2>
+    <ul>
+      @for (workspace of workspaces(); track workspace.id) {
+      <li>
+        <button
+          type="button"
+          class="ws"
+          [class.active]="workspace.id === selectedId()"
+          (click)="select(workspace.id)"
+        >
+          {{ workspace.name }}
+        </button>
+      </li>
+      }
+    </ul>
+    <form class="inline" (ngSubmit)="addWorkspace()">
+      <input name="ws" placeholder="New workspace" [(ngModel)]="newWorkspaceName" />
+      <button class="btn" type="submit">Add</button>
+    </form>
+  </aside>
+
+  <main class="main">
+    @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    } @if (loading()) {
+    <p class="muted">Loading…</p>
+    } @else {
+    <h1>{{ selected()?.name }}</h1>
+
+    <form class="inline new-board" (ngSubmit)="addBoard()">
+      <input
+        name="board"
+        placeholder="Name a new board, e.g. Sprint retro"
+        [(ngModel)]="newBoardTitle"
+      />
+      <button class="btn primary" type="submit">Create board</button>
+    </form>
+
+    <div class="grid">
+      @for (board of boards(); track board.id) {
+      <a class="board" [routerLink]="['/boards', board.id]">
+        <span class="thumb"></span>
+        <span class="title">{{ board.title }}</span>
+      </a>
+      } @empty {
+      <p class="muted">No boards yet. Create your first one above.</p>
+      }
+    </div>
+
+    @if (sharedWithMe().length > 0) {
+    <h2 class="shared">Shared with me</h2>
+    <div class="grid">
+      @for (board of sharedWithMe(); track board.id) {
+      <a class="board" [routerLink]="['/boards', board.id]">
+        <span class="thumb"></span>
+        <span class="title">{{ board.title }}</span>
+      </a>
+      }
+    </div>
+    } }
+  </main>
+</div>
