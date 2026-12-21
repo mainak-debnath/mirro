@@ -14,6 +14,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@mirro/shared": "workspace:*",
     "fastify": "^5.12.10",
+    "jose": "^6.3.1",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
