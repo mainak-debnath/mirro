@@ -19,12 +19,29 @@ turn text into diagrams and summarise the board.
 
 ## Development
 
-Requirements: Node 22+, pnpm.
+Requirements: Node 22+ and pnpm.
 
 ```sh
-pnpm install
-pnpm lint
-pnpm test
+pnpm install   # installs everything and builds the shared package
+pnpm dev       # starts the API (port 4000) and the web app (port 4200)
 ```
+
+Then open http://localhost:4200, create an account and a board. To try collaboration, open the
+board in a second (private) window with another account and join it through **Share**.
+
+In development the server keeps its data in `apps/server/.data/` (an embedded Postgres), so no
+database needs installing. Delete that folder to start fresh. Set `DATABASE_URL` to use a real
+Postgres instead.
+
+| Command          | What it does                      |
+| ---------------- | --------------------------------- |
+| `pnpm test`      | Runs every package's tests        |
+| `pnpm lint`      | ESLint                            |
+| `pnpm typecheck` | TypeScript across all packages    |
+| `pnpm build`     | Production build of every package |
+| `pnpm format`    | Prettier                          |
+
+On Windows PowerShell, if scripts are blocked, run
+`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once.
 
 More documentation will live in `docs/` as the system takes shape.
