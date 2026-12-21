@@ -95,6 +95,31 @@ function oppositeHandle(handle: HandleName): HandleName {
   return opposites[handle];
 }
 
+/**
+ * The two ends of a connector. An end attached to an object follows it: it sits where
+ * the line towards the other end meets that object's edge. A free end uses the stored
+ * coordinates (x, y) and (x2, y2), falling back to (x + w, y + h) for connectors made
+ * without an explicit end point.
+ */
+export function connectorEndpoints(
+  connector: BoardObject,
+  lookup: (id: string) => BoardObject | undefined,
+): { a: Point; b: Point } {
+  const from = connector.fromId ? lookup(connector.fromId) : undefined;
+  const to = connector.toId ? lookup(connector.toId) : undefined;
+  const freeA = { x: connector.x, y: connector.y };
+  const freeB = {
+    x: connector.x2 ?? connector.x + connector.w,
+    y: connector.y2 ?? connector.y + connector.h,
+  };
+  const aTowards = to ? center(rectOf(to)) : freeB;
+  const bTowards = from ? center(rectOf(from)) : freeA;
+  return {
+    a: from ? edgePoint(rectOf(from), aTowards) : freeA,
+    b: to ? edgePoint(rectOf(to), bTowards) : freeB,
+  };
+}
+
 /** Distance from point `p` to the line segment `a`-`b`. */
 export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
