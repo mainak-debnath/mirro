@@ -21,6 +21,10 @@ import { AuthService } from './services/auth.js';
 import { BoardAccessService } from './services/board-access.js';
 import { BoardService } from './services/boards.js';
 import { ShareLinkService } from './services/share-links.js';
+import { BoardObjectsService } from './services/board-objects.js';
+import { EvalSessionService } from './services/eval-session.js';
+import { evalRoutes } from './routes/eval.js';
+import { objectRoutes } from './routes/objects.js';
 import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
@@ -75,6 +79,14 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   });
   app.register(boardRoutes({ boardService, authenticate }), { prefix: '/api/boards' });
   app.register(shareLinkRoutes({ shareLinkService, authenticate }), { prefix: '/api' });
+
+  const objectsService = new BoardObjectsService(rooms, access);
+  app.register(objectRoutes({ objectsService, authenticate }), { prefix: '/api/boards' });
+
+  if (config.EVAL_MODE) {
+    const evalSessions = new EvalSessionService(users, workspaces, boards, tokens);
+    app.register(evalRoutes(evalSessions), { prefix: '/api/eval' });
+  }
 
   return app;
 }
