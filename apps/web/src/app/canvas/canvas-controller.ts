@@ -273,7 +273,13 @@ export class CanvasController {
 
   finishEditing(): void {
     if (!this.editingId) return;
+    const finished = this.store.get(this.editingId);
     this.editingId = null;
+    // A text label with no text is invisible, so do not leave it behind.
+    if (finished?.type === 'text' && !finished.text.trim()) {
+      this.selection.delete(finished.id);
+      this.store.remove([finished.id]);
+    }
     this.store.stopCapturing();
     this.events.stateChanged();
     this.invalidate();
