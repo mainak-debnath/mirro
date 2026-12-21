@@ -10,12 +10,12 @@ turn text into diagrams and summarise the board.
 
 ## Planned services
 
-| Service        | Path            | Responsibility                                          |
-| -------------- | --------------- | ------------------------------------------------------- |
-| Web client     | `apps/web`      | Angular shell and canvas engine (pan, zoom, shapes)     |
-| Server         | `apps/server`   | Auth, workspaces, roles, realtime sync (Yjs), REST API  |
-| AI worker      | `apps/worker`   | Async jobs: clustering, text-to-diagram, board summary  |
-| Shared package | `packages/shared` | Object schema, roles and permissions shared by all    |
+| Service        | Path              | Responsibility                                         |
+| -------------- | ----------------- | ------------------------------------------------------ |
+| Web client     | `apps/web`        | Angular shell and canvas engine (pan, zoom, shapes)    |
+| Server         | `apps/server`     | Auth, workspaces, roles, realtime sync (Yjs), REST API |
+| AI worker      | `apps/worker`     | Async jobs: clustering, text-to-diagram, board summary |
+| Shared package | `packages/shared` | Object schema, roles and permissions shared by all     |
 
 ## Development
 
