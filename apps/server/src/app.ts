@@ -1,7 +1,13 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createAuthenticate } from './auth/authenticate.js';
+import { createTokenService } from './auth/tokens.js';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
+import { registerErrorHandler } from './errors.js';
+import { UsersRepository } from './repositories/users.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
+import { AuthService } from './services/auth.js';
 
 export interface AppDeps {
   config: Config;
@@ -12,17 +18,28 @@ export interface AppDeps {
  * Builds the HTTP application without starting it. Keeping construction separate
  * from listening lets tests exercise the whole app in-process via `app.inject`.
  * Dependencies are passed in rather than imported, so tests can supply their own.
+ *
+ * This function is also the composition root: the one place that creates
+ * repositories and services and hands each its dependencies.
  */
 export function buildApp({ config, db }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
   });
+  registerErrorHandler(app);
+  app.decorateRequest('user', null);
 
   app.addHook('onClose', async () => {
     await db.close();
   });
 
+  const users = new UsersRepository(db);
+  const tokens = createTokenService(config.JWT_SECRET);
+  const authenticate = createAuthenticate(users, tokens);
+  const authService = new AuthService(users, tokens);
+
   app.register(healthRoutes, { prefix: '/api' });
+  app.register(authRoutes({ authService, authenticate }), { prefix: '/api/auth' });
 
   return app;
 }
