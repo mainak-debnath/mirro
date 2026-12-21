@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "ng": "ng",
+    "dev": "ng serve --proxy-config proxy.conf.json",
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
