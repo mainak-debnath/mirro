@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import type { Db, Queryable } from './types.js';
 
@@ -17,6 +19,8 @@ function wrap(target: PgliteQueryable): Queryable {
 
 /** Embedded Postgres. Pass a directory to persist data, or nothing to stay in memory. */
 export async function createPgliteDb(dataDir?: string): Promise<Db> {
+  // PGlite creates the data directory itself but not its parents.
+  if (dataDir) await mkdir(path.dirname(dataDir), { recursive: true });
   const pglite = new PGlite(dataDir);
   await pglite.waitReady;
 
