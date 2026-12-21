@@ -4,10 +4,17 @@ import { createTokenService } from './auth/tokens.js';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import { registerErrorHandler } from './errors.js';
+import { BoardsRepository } from './repositories/boards.js';
 import { UsersRepository } from './repositories/users.js';
+import { WorkspacesRepository } from './repositories/workspaces.js';
 import { authRoutes } from './routes/auth.js';
+import { boardRoutes } from './routes/boards.js';
 import { healthRoutes } from './routes/health.js';
+import { workspaceRoutes } from './routes/workspaces.js';
 import { AuthService } from './services/auth.js';
+import { BoardAccessService } from './services/board-access.js';
+import { BoardService } from './services/boards.js';
+import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
   config: Config;
@@ -38,8 +45,18 @@ export function buildApp({ config, db }: AppDeps): FastifyInstance {
   const authenticate = createAuthenticate(users, tokens);
   const authService = new AuthService(users, tokens);
 
+  const workspaces = new WorkspacesRepository(db);
+  const boards = new BoardsRepository(db);
+  const access = new BoardAccessService(boards, workspaces);
+  const workspaceService = new WorkspaceService(workspaces, boards);
+  const boardService = new BoardService(boards, users, access);
+
   app.register(healthRoutes, { prefix: '/api' });
   app.register(authRoutes({ authService, authenticate }), { prefix: '/api/auth' });
+  app.register(workspaceRoutes({ workspaceService, authenticate }), {
+    prefix: '/api/workspaces',
+  });
+  app.register(boardRoutes({ boardService, authenticate }), { prefix: '/api/boards' });
 
   return app;
 }

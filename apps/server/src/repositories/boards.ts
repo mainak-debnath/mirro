@@ -61,6 +61,19 @@ export class BoardsRepository {
     return rows.map(toRecord);
   }
 
+  /** Every board the user can reach: through the workspace or an explicit board role. */
+  async listForUser(userId: string): Promise<BoardRecord[]> {
+    const rows = await this.db.query<BoardRow>(
+      `SELECT DISTINCT b.* FROM boards b
+       LEFT JOIN board_members bm ON bm.board_id = b.id AND bm.user_id = $1
+       LEFT JOIN workspace_members wm ON wm.workspace_id = b.workspace_id AND wm.user_id = $1
+       WHERE bm.user_id IS NOT NULL OR wm.user_id IS NOT NULL
+       ORDER BY b.created_at`,
+      [userId],
+    );
+    return rows.map(toRecord);
+  }
+
   async rename(id: string, title: string): Promise<void> {
     await this.db.query('UPDATE boards SET title = $2 WHERE id = $1', [id, title]);
   }
