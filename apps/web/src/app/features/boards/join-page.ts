@@ -10,21 +10,45 @@ import { ApiService, errorMessage } from '../../core/api.service';
   imports: [RouterLink],
   template: `
     <main class="wrap">
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-        <a class="btn" routerLink="/boards">Go to my boards</a>
-      } @else {
-        <p>Opening shared board…</p>
-      }
+      <div class="card">
+        @if (error()) {
+          <h1>We could not open that board</h1>
+          <p class="error" role="alert">{{ error() }}</p>
+          <a class="btn primary" routerLink="/boards">Go to my boards</a>
+        } @else {
+          <span class="spinner"></span>
+          <h1>Joining the board…</h1>
+          <p class="muted">Hang on while we check your invite.</p>
+        }
+      </div>
     </main>
   `,
   styles: `
     .wrap {
       min-height: 100vh;
       display: grid;
-      place-content: center;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      display: grid;
       justify-items: center;
-      gap: 12px;
+      gap: 14px;
+      text-align: center;
+      padding: 40px 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    h1 {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .muted {
+      color: var(--muted);
     }
   `,
 })

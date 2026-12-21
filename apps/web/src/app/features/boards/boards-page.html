@@ -1,8 +1,25 @@
 <header class="top">
-  <strong class="logo">Mirro</strong>
+  <div class="brand">
+    <span class="logo-mark">
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#fff"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 18V6l8 9 8-9v12" />
+      </svg>
+    </span>
+    Mirro
+  </div>
   <span class="spacer"></span>
+  <span class="avatar" [title]="auth.user()?.email">{{ initial() }}</span>
   <span class="who">{{ auth.user()?.displayName }}</span>
-  <button class="btn" type="button" (click)="auth.logout()">Sign out</button>
+  <button class="btn ghost" type="button" (click)="auth.logout()">Sign out</button>
 </header>
 
 <div class="layout">
@@ -17,42 +34,66 @@
           [class.active]="workspace.id === selectedId()"
           (click)="select(workspace.id)"
         >
+          <span class="ws-dot">{{ workspace.name.charAt(0).toUpperCase() }}</span>
           {{ workspace.name }}
         </button>
       </li>
       }
     </ul>
     <form class="inline" (ngSubmit)="addWorkspace()">
-      <input name="ws" placeholder="New workspace" [(ngModel)]="newWorkspaceName" />
-      <button class="btn" type="submit">Add</button>
+      <input class="input" name="ws" placeholder="New workspace" [(ngModel)]="newWorkspaceName" />
+      <button class="btn" type="submit" aria-label="Add workspace">Add</button>
     </form>
   </aside>
 
   <main class="main">
-    @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
-    } @if (loading()) {
-    <p class="muted">Loading…</p>
-    } @else {
-    <h1>{{ selected()?.name }}</h1>
+    @if (loading()) {
+    <div class="center"><span class="spinner"></span></div>
+    } @else { @if (error()) {
+    <p class="error banner" role="alert">{{ error() }}</p>
+    }
 
-    <form class="inline new-board" (ngSubmit)="addBoard()">
-      <input
-        name="board"
-        placeholder="Name a new board, e.g. Sprint retro"
-        [(ngModel)]="newBoardTitle"
-      />
-      <button class="btn primary" type="submit">Create board</button>
-    </form>
+    <div class="heading">
+      <h1>{{ selected()?.name }}</h1>
+      <p class="muted">Pick up where you left off, or start something new.</p>
+    </div>
+
+    <div class="actions">
+      <form class="action-card" (ngSubmit)="addBoard()">
+        <h3>New board</h3>
+        <div class="inline">
+          <input
+            class="input"
+            name="board"
+            placeholder="e.g. Sprint retro"
+            [(ngModel)]="newBoardTitle"
+          />
+          <button class="btn primary" type="submit">Create</button>
+        </div>
+      </form>
+
+      <form class="action-card" (ngSubmit)="joinWithLink()">
+        <h3>Join a board</h3>
+        <div class="inline">
+          <input
+            class="input"
+            name="join"
+            placeholder="Paste an invite link"
+            [(ngModel)]="joinLink"
+          />
+          <button class="btn" type="submit">Join</button>
+        </div>
+      </form>
+    </div>
 
     <div class="grid">
       @for (board of boards(); track board.id) {
       <a class="board" [routerLink]="['/boards', board.id]">
-        <span class="thumb"></span>
+        <span class="thumb" [style.background]="thumbStyle(board)"></span>
         <span class="title">{{ board.title }}</span>
       </a>
       } @empty {
-      <p class="muted">No boards yet. Create your first one above.</p>
+      <p class="empty">No boards in this workspace yet. Create your first one above.</p>
       }
     </div>
 
@@ -61,7 +102,7 @@
     <div class="grid">
       @for (board of sharedWithMe(); track board.id) {
       <a class="board" [routerLink]="['/boards', board.id]">
-        <span class="thumb"></span>
+        <span class="thumb" [style.background]="thumbStyle(board)"></span>
         <span class="title">{{ board.title }}</span>
       </a>
       }

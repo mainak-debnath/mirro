@@ -14,8 +14,9 @@ import { DEFAULT_SHAPE_COLOR, DEFAULT_STICKY_COLOR } from './palette';
 import type { Viewport } from './viewport';
 
 const FONT_FAMILY = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const ACCENT = '#4f46e5';
-const HANDLE_SIZE = 9;
+const ACCENT = '#5b5bf0';
+const INK = '#2b2f45';
+const HANDLE_SIZE = 10;
 
 /** Everything the renderer needs to draw one frame; owned and updated by the controller. */
 export interface Scene {
@@ -53,7 +54,7 @@ export class Renderer {
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#f6f7f9';
+    ctx.fillStyle = '#f4f5fa';
     ctx.fillRect(0, 0, width, height);
     this.drawGrid(view, width, height);
 
@@ -105,7 +106,7 @@ export class Renderer {
     while (spacing < 16) spacing *= 2;
     const offsetX = -((view.x * view.scale) % spacing);
     const offsetY = -((view.y * view.scale) % spacing);
-    ctx.fillStyle = '#d3d8df';
+    ctx.fillStyle = '#d3d7e6';
     for (let x = offsetX; x < width; x += spacing) {
       for (let y = offsetY; y < height; y += spacing) ctx.fillRect(x, y, 1.5, 1.5);
     }
@@ -120,54 +121,76 @@ export class Renderer {
     switch (object.type) {
       case 'sticky': {
         ctx.save();
-        ctx.shadowColor = 'rgba(16, 24, 40, 0.22)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 3;
+        ctx.shadowColor = 'rgba(20, 23, 43, 0.18)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 5;
         ctx.fillStyle = object.color ?? DEFAULT_STICKY_COLOR;
-        this.roundRect(x, y, w, h, 6);
+        this.roundRect(x, y, w, h, 8);
         ctx.fill();
         ctx.restore();
-        if (showText) this.drawText(object, 16, 12, 'left', '#1f2937');
+        if (showText) this.drawText(object, 17, 14, 'left', INK);
         break;
       }
       case 'rect': {
+        ctx.save();
+        ctx.shadowColor = 'rgba(20, 23, 43, 0.1)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
         ctx.fillStyle = object.color ?? DEFAULT_SHAPE_COLOR;
-        ctx.strokeStyle = '#374151';
-        ctx.lineWidth = 2;
-        this.roundRect(x, y, w, h, 4);
+        this.roundRect(x, y, w, h, 10);
         ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#4b5170';
+        ctx.lineWidth = 1.75;
         ctx.stroke();
-        if (showText) this.drawText(object, 16, 10, 'center', '#111827');
+        if (showText) this.drawText(object, 16, 10, 'center', INK);
         break;
       }
       case 'ellipse': {
+        ctx.save();
+        ctx.shadowColor = 'rgba(20, 23, 43, 0.1)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
         ctx.fillStyle = object.color ?? DEFAULT_SHAPE_COLOR;
-        ctx.strokeStyle = '#374151';
-        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#4b5170';
+        ctx.lineWidth = 1.75;
         ctx.stroke();
-        if (showText) this.drawText(object, 16, w * 0.15, 'center', '#111827');
+        if (showText) this.drawText(object, 16, w * 0.15, 'center', INK);
         break;
       }
       case 'text': {
-        if (showText) this.drawText(object, 20, 4, 'left', '#111827');
+        if (showText) this.drawText(object, 20, 4, 'left', INK);
         break;
       }
       case 'frame': {
-        ctx.fillStyle = 'rgba(79, 70, 229, 0.05)';
-        ctx.strokeStyle = 'rgba(79, 70, 229, 0.55)';
-        ctx.lineWidth = 2;
-        this.roundRect(x, y, w, h, 8);
+        ctx.fillStyle = 'rgba(91, 91, 240, 0.045)';
+        this.roundRect(x, y, w, h, 12);
         ctx.fill();
+        // Title bar
+        ctx.save();
+        this.roundRect(x, y, w, h, 12);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(91, 91, 240, 0.12)';
+        ctx.fillRect(x, y, w, FRAME_HEADER);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(91, 91, 240, 0.55)';
+        ctx.lineWidth = 1.5;
+        this.roundRect(x, y, w, h, 12);
         ctx.stroke();
-        if (showText && object.text) {
-          ctx.fillStyle = '#4338ca';
-          ctx.font = `600 15px ${FONT_FAMILY}`;
+        if (showText) {
+          ctx.font = `600 14px ${FONT_FAMILY}`;
           ctx.textBaseline = 'middle';
           ctx.textAlign = 'left';
-          ctx.fillText(this.truncate(object.text, w - 20), x + 10, y + FRAME_HEADER / 2);
+          ctx.fillStyle = object.text ? '#3f3fc4' : 'rgba(63, 63, 196, 0.5)';
+          ctx.fillText(
+            this.truncate(object.text || 'Untitled frame', w - 24),
+            x + 12,
+            y + FRAME_HEADER / 2 + 1,
+          );
         }
         break;
       }
@@ -249,9 +272,11 @@ export class Renderer {
     const { a, b } = connectorEndpoints(object, scene.lookup);
     const selected = scene.selection.has(object.id);
 
-    ctx.strokeStyle = selected ? ACCENT : '#374151';
+    ctx.strokeStyle = selected ? ACCENT : '#4b5170';
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = (selected ? 3 : 2) / Math.min(1, scale + 0.5);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -277,23 +302,27 @@ export class Renderer {
     for (const id of scene.selection) {
       const object = scene.lookup(id);
       if (!object || object.type === 'connector') continue;
-      ctx.strokeRect(
-        object.x - 2 / scale,
-        object.y - 2 / scale,
-        object.w + 4 / scale,
-        object.h + 4 / scale,
+      this.roundRect(
+        object.x - 3 / scale,
+        object.y - 3 / scale,
+        object.w + 6 / scale,
+        object.h + 6 / scale,
+        10,
       );
+      ctx.stroke();
     }
 
     if (scene.showHandles && scene.selection.size === 1) {
       const object = scene.lookup([...scene.selection][0]!);
       if (object && object.type !== 'connector') {
-        const size = HANDLE_SIZE / scale;
+        const radius = HANDLE_SIZE / 2 / scale;
         ctx.fillStyle = '#fff';
         for (const handle of HANDLE_NAMES) {
           const p = handlePosition(rectOf(object), handle);
-          ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
-          ctx.strokeRect(p.x - size / 2, p.y - size / 2, size, size);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
         }
       }
     }
@@ -352,7 +381,7 @@ export class Renderer {
     const topLeft = view.toScreen({ x: marquee.x, y: marquee.y });
     const w = marquee.w * view.scale;
     const h = marquee.h * view.scale;
-    ctx.fillStyle = 'rgba(79, 70, 229, 0.08)';
+    ctx.fillStyle = 'rgba(91, 91, 240, 0.08)';
     ctx.strokeStyle = ACCENT;
     ctx.lineWidth = 1;
     ctx.fillRect(topLeft.x, topLeft.y, w, h);

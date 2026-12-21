@@ -27,18 +27,28 @@ interface ToolDef {
   /** SVG path drawn in a 24x24 box. */
   path: string;
   needsEdit: boolean;
+  /** Draws a divider before this tool. */
+  groupStart?: boolean;
 }
 
 const TOOLS: readonly ToolDef[] = [
   { id: 'select', label: 'Select', key: 'V', path: 'M5 3l14 7-6 2-2 6z', needsEdit: false },
-  { id: 'hand', label: 'Pan', key: 'H', path: 'M12 3v18M3 12h18', needsEdit: false },
+  {
+    id: 'hand',
+    label: 'Pan',
+    key: 'H',
+    path: 'M8 13V5.5a1.5 1.5 0 013 0V11M11 10.5v-6a1.5 1.5 0 013 0V11M14 10.5v-4a1.5 1.5 0 013 0V14M17 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1.4a6 6 0 01-4.9-2.5L4.7 14.2a1.5 1.5 0 012.3-1.9L8 13.5',
+    needsEdit: false,
+  },
   {
     id: 'sticky',
     label: 'Sticky note',
     key: 'S',
     path: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
     needsEdit: true,
+    groupStart: true,
   },
+  { id: 'text', label: 'Text', key: 'T', path: 'M5 6h14M12 6v13M9 19h6', needsEdit: true },
   { id: 'rect', label: 'Rectangle', key: 'R', path: 'M4 6h16v12H4z', needsEdit: true },
   {
     id: 'ellipse',
@@ -47,14 +57,20 @@ const TOOLS: readonly ToolDef[] = [
     path: 'M3 12a9 6 0 1018 0 9 6 0 10-18 0',
     needsEdit: true,
   },
-  { id: 'text', label: 'Text', key: 'T', path: 'M5 6h14M12 6v13M9 19h6', needsEdit: true },
-  { id: 'connector', label: 'Connector', key: 'C', path: 'M5 19L19 5M11 5h8v8', needsEdit: true },
   {
     id: 'frame',
     label: 'Frame',
     key: 'F',
     path: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4',
     needsEdit: true,
+  },
+  {
+    id: 'connector',
+    label: 'Connector',
+    key: 'C',
+    path: 'M5 19L19 5M11 5h8v8',
+    needsEdit: true,
+    groupStart: true,
   },
 ];
 
@@ -106,6 +122,7 @@ export class BoardPage implements OnDestroy {
   readonly canRedo = signal(false);
   readonly peers = signal<Presence[]>([]);
   readonly editing = signal(false);
+  readonly objectCount = signal(0);
 
   readonly statusText = computed(() => STATUS_TEXT[this.status()]);
   readonly canEdit = computed(() => {
@@ -321,6 +338,7 @@ export class BoardPage implements OnDestroy {
     this.canUndo.set(store.canUndo);
     this.canRedo.set(store.canRedo);
     this.peers.set(store.presence());
+    this.objectCount.set(store.objects().length);
     this.hasColorTarget.set(
       controller
         .selectedObjects()
@@ -331,7 +349,11 @@ export class BoardPage implements OnDestroy {
     this.editing.set(editingId !== null);
     if (editingId !== this.lastEditingId) {
       this.lastEditingId = editingId;
-      if (editingId) setTimeout(() => this.focusEditor(editingId));
+      if (editingId) this.focusEditor(editingId);
+      else {
+        const editor = this.editorRef()?.nativeElement;
+        if (editor) editor.value = '';
+      }
     }
   }
 
@@ -341,8 +363,15 @@ export class BoardPage implements OnDestroy {
     if (!editor || !object) return;
     editor.value = object.text;
     this.positionEditor();
-    editor.focus();
-    editor.setSelectionRange(editor.value.length, editor.value.length);
+    const focus = (): void => {
+      editor.focus();
+      editor.setSelectionRange(editor.value.length, editor.value.length);
+    };
+    focus();
+    // The browser moves focus to the clicked canvas right after a mouse press; take it back.
+    requestAnimationFrame(() => {
+      if (this.controller?.editingId === objectId && document.activeElement !== editor) focus();
+    });
   }
 
   ngOnDestroy(): void {

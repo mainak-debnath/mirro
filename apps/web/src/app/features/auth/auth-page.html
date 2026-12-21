@@ -1,45 +1,98 @@
 <main class="wrap">
-  <form class="card" (ngSubmit)="submit()" #form="ngForm" novalidate>
-    <h1>Mirro</h1>
-    <p class="tagline">
-      {{ mode() === 'register' ? 'Create your account' : 'Sign in to your boards' }}
-    </p>
+  <section class="brand" aria-hidden="true">
+    <div class="logo">
+      <span class="logo-mark">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 18V6l8 9 8-9v12" />
+        </svg>
+      </span>
+      Mirro
+    </div>
 
-    @if (mode() === 'register') {
-    <label class="field">
-      Name
-      <input name="displayName" [(ngModel)]="displayName" autocomplete="name" />
-    </label>
-    }
+    <div class="note a"></div>
+    <div class="note b"></div>
+    <div class="note c"></div>
 
-    <label class="field">
-      Email
-      <input name="email" type="email" [(ngModel)]="email" autocomplete="email" />
-    </label>
+    <div class="pitch">
+      <h2>Think together, on one infinite canvas.</h2>
+      <p>
+        A realtime whiteboard where every idea lands instantly for everyone, with an AI facilitator
+        on hand.
+      </p>
+      <ul class="points">
+        <li>Edit together live, with cursors and names</li>
+        <li>Works offline and merges when you reconnect</li>
+        <li>Share with exactly the access people need</li>
+      </ul>
+    </div>
+  </section>
 
-    <label class="field">
-      Password
-      <input
-        name="password"
-        type="password"
-        [(ngModel)]="password"
-        [autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
-      />
-    </label>
+  <section class="panel">
+    <form class="card" (ngSubmit)="submit()" #form="ngForm" novalidate>
+      <h1>{{ mode() === 'register' ? 'Create your account' : 'Welcome back' }}</h1>
+      <p class="tagline">
+        {{ mode() === 'register' ? 'Start collaborating in under a minute.' : 'Sign in to open your
+        boards.' }}
+      </p>
 
-    @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
-    }
-
-    <button class="btn primary submit" type="submit" [disabled]="busy()">
-      {{ mode() === 'register' ? 'Create account' : 'Sign in' }}
-    </button>
-
-    <p class="switch">
-      @if (mode() === 'register') { Already have an account?
-      <a routerLink="/login" [queryParamsHandling]="'preserve'">Sign in</a> } @else { New here?
-      <a routerLink="/register" [queryParamsHandling]="'preserve'">Create an account</a>
+      @if (mode() === 'register') {
+      <label class="field">
+        Name
+        <input
+          name="displayName"
+          [(ngModel)]="displayName"
+          autocomplete="name"
+          placeholder="Ada Lovelace"
+        />
+      </label>
       }
-    </p>
-  </form>
+
+      <label class="field">
+        Email
+        <input
+          name="email"
+          type="email"
+          [(ngModel)]="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+        />
+      </label>
+
+      <label class="field">
+        Password
+        <input
+          name="password"
+          type="password"
+          [(ngModel)]="password"
+          [autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
+          [placeholder]="mode() === 'register' ? 'At least 8 characters' : 'Your password'"
+        />
+      </label>
+
+      @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="btn primary submit" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Please wait…' : mode() === 'register' ? 'Create account' : 'Sign in' }}
+      </button>
+
+      <p class="switch">
+        @if (mode() === 'register') { Already have an account?
+        <a routerLink="/login" [queryParamsHandling]="'preserve'">Sign in</a>
+        } @else { New here?
+        <a routerLink="/register" [queryParamsHandling]="'preserve'">Create an account</a>
+        }
+      </p>
+    </form>
+  </section>
 </main>

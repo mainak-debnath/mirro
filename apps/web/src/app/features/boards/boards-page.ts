@@ -31,6 +31,31 @@ export class BoardsPage implements OnInit {
 
   newWorkspaceName = '';
   newBoardTitle = '';
+  joinLink = '';
+
+  /** A soft gradient per board so the cards are easy to tell apart. */
+  thumbStyle(board: Board): string {
+    let hash = 0;
+    for (const ch of board.id) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+    return `linear-gradient(135deg, hsl(${hash} 80% 94%), hsl(${(hash + 50) % 360} 85% 90%))`;
+  }
+
+  initial(): string {
+    return (this.auth.user()?.displayName ?? '?').charAt(0).toUpperCase();
+  }
+
+  /** Accepts a full invite URL or just the code at the end of it. */
+  async joinWithLink(): Promise<void> {
+    const text = this.joinLink.trim();
+    const token = /\/join\/([^/?#\s]+)/.exec(text)?.[1] ?? (/^[\w-]{8,}$/.test(text) ? text : '');
+    if (!token)
+      return this.fail(
+        'That does not look like an invite link. Paste the full link you were sent.',
+      );
+    this.error.set('');
+    this.joinLink = '';
+    await this.router.navigate(['/join', token]);
+  }
 
   async ngOnInit(): Promise<void> {
     try {
