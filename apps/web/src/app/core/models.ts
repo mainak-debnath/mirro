@@ -42,3 +42,27 @@ export interface BoardVersion {
   objectCount: number;
   createdAt: string;
 }
+
+export interface BoardComment {
+  id: string;
+  boardId: string;
+  objectId: string | null;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: 'mention' | 'reply';
+  boardId: string;
+  boardTitle: string;
+  commentId: string;
+  objectId: string | null;
+  actorName: string;
+  snippet: string;
+  createdAt: string;
+  readAt: string | null;
+}

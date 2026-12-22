@@ -12,16 +12,24 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { can } from '@mirro/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ThemeService } from '../../core/theme.service';
-import type { Board, BoardMember, BoardVersion, Role, ShareLink } from '../../core/models';
+import type {
+  Board,
+  BoardComment,
+  BoardMember,
+  BoardVersion,
+  Role,
+  ShareLink,
+} from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { CanvasController, type Tool } from '../../canvas/canvas-controller';
 import { FILL_COLORS, colorForUser } from '../../canvas/palette';
+import { NotificationBell } from '../notifications/notification-bell';
 
 interface ToolDef {
   id: Tool;
@@ -90,12 +98,13 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
  */
 @Component({
   selector: 'app-board-page',
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, RouterLink, DatePipe, NotificationBell],
   templateUrl: './board-page.html',
   styleUrl: './board-page.css',
 })
 export class BoardPage implements OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   readonly themeService = inject(ThemeService);
 
@@ -143,6 +152,39 @@ export class BoardPage implements OnDestroy {
     const role = this.role();
     return role ? can(role, 'board:restore') : false;
   });
+  readonly canComment = computed(() => {
+    const role = this.role();
+    return role ? can(role, 'board:comment') : false;
+  });
+  readonly commentsOpen = signal(false);
+  readonly comments = signal<BoardComment[]>([]);
+  readonly commentDraft = signal('');
+  readonly commentScope = signal<'object' | 'all'>('all');
+  readonly selectedId = signal<string | null>(null);
+  readonly commentBusy = signal(false);
+  private commentTimer?: ReturnType<typeof setInterval>;
+
+  /** Comments shown in the panel: the selected object's, or everything. */
+  readonly visibleComments = computed(() => {
+    const all = this.comments();
+    const id = this.selectedId();
+    return this.commentScope() === 'object' && id ? all.filter((c) => c.objectId === id) : all;
+  });
+  readonly openCommentCount = computed(() => this.comments().filter((c) => !c.resolvedAt).length);
+  readonly selectedCommentCount = computed(() => {
+    const id = this.selectedId();
+    return id ? this.comments().filter((c) => c.objectId === id && !c.resolvedAt).length : 0;
+  });
+  /** People matching the @text being typed at the end of the draft. */
+  readonly mentionChoices = computed(() => {
+    const match = /@([^@\n]*)$/.exec(this.commentDraft());
+    if (!match) return [];
+    const query = match[1]!.toLowerCase();
+    return this.members()
+      .filter((m) => m.displayName.toLowerCase().includes(query))
+      .slice(0, 5);
+  });
+
   readonly historyOpen = signal(false);
   readonly versions = signal<BoardVersion[]>([]);
   readonly versionLabel = signal('');
@@ -199,6 +241,7 @@ export class BoardPage implements OnDestroy {
     this.controller.canEdit = this.canEdit();
     this.controller.setTheme(this.themeService.theme());
     this.store.subscribe(() => this.syncUi());
+    void this.openCommentsFromLink();
     this.store.onPresenceChange(() => this.peers.set(this.store?.presence() ?? []));
 
     // A handle for automated checks and for debugging in the browser console.
@@ -336,6 +379,103 @@ export class BoardPage implements OnDestroy {
     }
   }
 
+  // ---- comments ---------------------------------------------------------------
+
+  async openComments(scope: 'object' | 'all' = 'all'): Promise<void> {
+    this.commentScope.set(scope === 'object' && this.selectedId() ? 'object' : 'all');
+    this.commentsOpen.set(true);
+    if (this.members().length === 0) await this.loadMembers();
+    await this.loadComments();
+    clearInterval(this.commentTimer);
+    // Comments live in the database rather than the realtime document, so check for new ones.
+    this.commentTimer = setInterval(() => void this.loadComments(), 4000);
+  }
+
+  closeComments(): void {
+    this.commentsOpen.set(false);
+    clearInterval(this.commentTimer);
+  }
+
+  /** A notification links here with ?comments=<object id> (or "all"). */
+  private async openCommentsFromLink(): Promise<void> {
+    const target = this.route.snapshot.queryParamMap.get('comments');
+    if (!target) return;
+    await this.openComments('all');
+    if (target !== 'all') setTimeout(() => this.controller?.focusObject(target), 600);
+  }
+
+  async loadComments(): Promise<void> {
+    try {
+      this.comments.set((await firstValueFrom(this.api.listComments(this.boardId()))).comments);
+    } catch {
+      // The next poll will try again.
+    }
+  }
+
+  async postComment(): Promise<void> {
+    const body = this.commentDraft().trim();
+    if (!body || this.commentBusy()) return;
+    this.commentBusy.set(true);
+    try {
+      const objectId = this.commentScope() === 'object' ? this.selectedId() : null;
+      await firstValueFrom(this.api.addComment(this.boardId(), body, objectId));
+      this.commentDraft.set('');
+      await this.loadComments();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.commentBusy.set(false);
+    }
+  }
+
+  async toggleResolved(comment: BoardComment): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.api.resolveComment(this.boardId(), comment.id, !comment.resolvedAt),
+      );
+      await this.loadComments();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  canDeleteComment(comment: BoardComment): boolean {
+    return comment.authorId === this.auth.user()?.id || this.isOwner();
+  }
+
+  async deleteComment(comment: BoardComment): Promise<void> {
+    try {
+      await firstValueFrom(this.api.deleteComment(this.boardId(), comment.id));
+      await this.loadComments();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  /** Jumps to the object a comment is about. */
+  showCommentTarget(comment: BoardComment): void {
+    if (comment.objectId) this.controller?.focusObject(comment.objectId);
+  }
+
+  insertMention(member: BoardMember): void {
+    this.commentDraft.update((text) => text.replace(/@([^@\n]*)$/, `@${member.displayName} `));
+  }
+
+  /** Splits a comment into plain and @mention pieces so mentions can be highlighted. */
+  commentParts(body: string): { text: string; mention: boolean }[] {
+    const names = this.members()
+      .map((m) => m.displayName)
+      .sort((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (names.length === 0) return [{ text: body, mention: false }];
+    // One capture group, so split() returns plain text at even positions and mentions at odd ones.
+    const pattern = new RegExp(`(@(?:${names.join('|')}))(?![\\p{L}\\p{N}_])`, 'iu');
+    return body
+      .split(pattern)
+      .map((text, index) => ({ text, mention: index % 2 === 1 }))
+      .filter((part) => part.text !== '');
+  }
+
   // ---- version history ---------------------------------------------------------
 
   async openHistory(): Promise<void> {
@@ -446,6 +586,9 @@ export class BoardPage implements OnDestroy {
     this.ready.set(store.isReady);
     this.tool.set(controller.tool);
     this.selectionSize.set(controller.selection.size);
+    this.selectedId.set(
+      controller.selection.size === 1 ? ([...controller.selection][0] ?? null) : null,
+    );
     this.zoomPercent.set(Math.round(controller.view.scale * 100));
     this.canUndo.set(store.canUndo);
     this.canRedo.set(store.canRedo);
@@ -489,6 +632,7 @@ export class BoardPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearInterval(this.commentTimer);
     this.controller?.destroy();
     this.store?.destroy();
     delete (window as unknown as { __mirro?: unknown }).__mirro;

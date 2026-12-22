@@ -8,11 +8,12 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ThemeService } from '../../core/theme.service';
 import type { Board, Workspace } from '../../core/models';
+import { NotificationBell } from '../notifications/notification-bell';
 
 /** Home screen: your workspaces, the boards in them, and boards shared with you. */
 @Component({
   selector: 'app-boards-page',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, NotificationBell],
   templateUrl: './boards-page.html',
   styleUrl: './boards-page.css',
 })

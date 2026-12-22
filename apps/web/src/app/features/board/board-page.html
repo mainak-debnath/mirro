@@ -51,6 +51,22 @@
       </div>
       }
 
+      <app-notification-bell />
+
+      <button
+        type="button"
+        class="chip icon-chip comments-btn"
+        (click)="commentsOpen() ? closeComments() : openComments()"
+        aria-label="Comments"
+        data-tip="Comments"
+        data-testid="comments-btn"
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
+        @if (openCommentCount() > 0) {
+        <span class="badge">{{ openCommentCount() > 9 ? '9+' : openCommentCount() }}</span>
+        }
+      </button>
+
       <button
         type="button"
         class="chip icon-chip"
@@ -93,7 +109,22 @@
     <!-- floating toolbar next to the selection -->
     @if (inspector(); as pos) {
     <div class="chip inspector" [style.left.px]="pos.x" [style.top.px]="pos.y">
-      @if (hasColorTarget()) { @for (color of colors; track color) {
+      @if (selectedId()) {
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="openComments('object')"
+        aria-label="Comment on this object"
+        data-tip="Comment"
+        data-testid="comment-object"
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
+        @if (selectedCommentCount() > 0) {
+        <span class="badge">{{ selectedCommentCount() }}</span>
+        }
+      </button>
+      <span class="sep"></span>
+      } @if (hasColorTarget()) { @for (color of colors; track color) {
       <button
         type="button"
         class="swatch"
@@ -381,5 +412,94 @@
       </div>
     </section>
   </div>
+  } @if (commentsOpen()) {
+  <aside class="comments" aria-label="Comments" data-testid="comments-panel">
+    <header>
+      <h2>Comments</h2>
+      <button type="button" class="icon-btn" (click)="closeComments()" aria-label="Close comments">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    @if (selectedId()) {
+    <div class="scope">
+      <button
+        type="button"
+        [class.on]="commentScope() === 'object'"
+        (click)="commentScope.set('object')"
+      >
+        This object
+      </button>
+      <button type="button" [class.on]="commentScope() === 'all'" (click)="commentScope.set('all')">
+        Whole board
+      </button>
+    </div>
+    }
+
+    <ul class="thread">
+      @for (comment of visibleComments(); track comment.id) {
+      <li [class.resolved]="comment.resolvedAt">
+        <div class="meta">
+          <span class="avatar sm">{{ comment.authorName.charAt(0).toUpperCase() }}</span>
+          <b>{{ comment.authorName }}</b>
+          <time>{{ comment.createdAt | date: 'MMM d, h:mm a' }}</time>
+        </div>
+        <p class="body">
+          @for (part of commentParts(comment.body); track $index) { @if (part.mention) {<span
+            class="mention"
+            >{{ part.text }}</span
+          >} @else {{{ part.text }}} }
+        </p>
+        <div class="tools">
+          @if (comment.objectId) {
+          <button type="button" (click)="showCommentTarget(comment)">Show object</button>
+          } @if (canComment()) {
+          <button type="button" (click)="toggleResolved(comment)">
+            {{ comment.resolvedAt ? 'Reopen' : 'Resolve' }}
+          </button>
+          } @if (canDeleteComment(comment)) {
+          <button type="button" (click)="deleteComment(comment)">Delete</button>
+          }
+        </div>
+      </li>
+      } @empty {
+      <li class="empty-note">No comments yet.</li>
+      }
+    </ul>
+
+    @if (canComment()) {
+    <form class="composer" (ngSubmit)="postComment()">
+      @if (mentionChoices().length > 0) {
+      <ul class="mentions" role="listbox">
+        @for (member of mentionChoices(); track member.userId) {
+        <li>
+          <button type="button" (click)="insertMention(member)">{{ member.displayName }}</button>
+        </li>
+        }
+      </ul>
+      }
+      <textarea
+        class="input"
+        name="draft"
+        rows="3"
+        maxlength="2000"
+        [placeholder]="commentScope() === 'object' && selectedId() ? 'Comment on this object… use @ to mention' : 'Comment on the board… use @ to mention'"
+        [ngModel]="commentDraft()"
+        (ngModelChange)="commentDraft.set($event)"
+        (keydown.control.enter)="postComment()"
+        data-testid="comment-input"
+      ></textarea>
+      <button
+        class="btn primary"
+        type="submit"
+        [disabled]="commentBusy() || !commentDraft().trim()"
+      >
+        Comment
+      </button>
+    </form>
+    } @else {
+    <p class="empty-note">Viewers can read comments but not write them.</p>
+    }
+  </aside>
   }
 </div>

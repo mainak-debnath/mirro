@@ -1,7 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
+  AppNotification,
   Board,
+  BoardComment,
   BoardMember,
   BoardVersion,
   ShareLink,
@@ -88,6 +90,35 @@ export class ApiService {
 
   restoreVersion(boardId: string, versionId: number) {
     return this.http.post<void>(`/api/boards/${boardId}/versions/${versionId}/restore`, {});
+  }
+
+  listComments(boardId: string) {
+    return this.http.get<{ comments: BoardComment[] }>(`/api/boards/${boardId}/comments`);
+  }
+
+  addComment(boardId: string, body: string, objectId: string | null) {
+    return this.http.post<{ comment: BoardComment }>(`/api/boards/${boardId}/comments`, {
+      body,
+      objectId,
+    });
+  }
+
+  resolveComment(boardId: string, commentId: string, resolved: boolean) {
+    return this.http.patch<void>(`/api/boards/${boardId}/comments/${commentId}`, { resolved });
+  }
+
+  deleteComment(boardId: string, commentId: string) {
+    return this.http.delete<void>(`/api/boards/${boardId}/comments/${commentId}`);
+  }
+
+  listNotifications() {
+    return this.http.get<{ notifications: AppNotification[]; unread: number }>(
+      '/api/notifications',
+    );
+  }
+
+  markNotificationsRead() {
+    return this.http.post<void>('/api/notifications/read', {});
   }
 
   createShareLink(boardId: string, role: ShareLink['role']) {
