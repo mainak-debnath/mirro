@@ -6,7 +6,7 @@
         height="18"
         viewBox="0 0 24 24"
         fill="none"
-        stroke="#fff"
+        stroke="currentColor"
         stroke-width="2.4"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -73,55 +73,53 @@
 
     <div class="hero">
       <p class="eyebrow">{{ selected()?.name }}</p>
-      <h1>{{ greeting() }}</h1>
+      <h1>{{ greetingLead() }}, <em>{{ firstName() }}.</em></h1>
       <p class="muted">Pick up where you left off, or start something new.</p>
     </div>
 
-    <div class="actions">
-      <form class="action-card" (ngSubmit)="addBoard()">
-        <h3>
-          <span class="badge">＋</span>
-          New board
-        </h3>
-        <div class="inline">
-          <input
-            class="input"
-            name="board"
-            placeholder="e.g. Sprint retro"
-            [(ngModel)]="newBoardTitle"
-          />
-          <button class="btn primary" type="submit">Create</button>
-        </div>
-        <select
-          class="input template-pick"
-          name="template"
-          [(ngModel)]="newBoardTemplate"
-          aria-label="Start from a template"
-          data-testid="template-pick"
+    <section class="start" aria-label="Start a board">
+      <div class="start-head">
+        <h2>Start something</h2>
+        <input
+          class="name-input"
+          name="board"
+          placeholder="Name it (optional)"
+          [ngModelOptions]="{ standalone: true }"
+          [(ngModel)]="newBoardTitle"
+          aria-label="Board name"
+        />
+      </div>
+      <div class="tiles">
+        <button type="button" class="tile" (click)="createFrom('')" data-testid="tile-blank">
+          <span class="art" data-kind="blank"></span>
+          <b>Blank board</b>
+          <small>An empty infinite canvas</small>
+        </button>
+        @for (t of templates; track t.id) {
+        <button
+          type="button"
+          class="tile"
+          (click)="createFrom(t.id)"
+          [attr.data-testid]="'tile-' + t.id"
         >
-          <option value="">Blank board</option>
-          @for (t of templates; track t.id) {
-          <option [value]="t.id">{{ t.name }}: {{ t.description }}</option>
-          }
-        </select>
+          <span class="art" [attr.data-kind]="t.id"><i></i><i></i><i></i><i></i><i></i></span>
+          <b>{{ t.name }}</b>
+          <small>{{ t.description }}</small>
+        </button>
+        }
+      </div>
+      <form class="join" (ngSubmit)="joinWithLink()">
+        <span>Have an invite?</span>
+        <input
+          class="name-input"
+          name="join"
+          placeholder="Paste the link"
+          [(ngModel)]="joinLink"
+          aria-label="Invite link"
+        />
+        <button class="btn" type="submit">Join</button>
       </form>
-
-      <form class="action-card" (ngSubmit)="joinWithLink()">
-        <h3>
-          <span class="badge alt">↗</span>
-          Join a board
-        </h3>
-        <div class="inline">
-          <input
-            class="input"
-            name="join"
-            placeholder="Paste an invite link"
-            [(ngModel)]="joinLink"
-          />
-          <button class="btn" type="submit">Join</button>
-        </div>
-      </form>
-    </div>
+    </section>
 
     <h2 class="section">Boards</h2>
     <div class="grid">
