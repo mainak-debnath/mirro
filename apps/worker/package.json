@@ -1,0 +1,11 @@
+{
+  "name": "@mirro/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Python worker that does the AI facilitator's thinking",
+  "scripts": {
+    "dev": "python -m mirro_worker",
+    "start": "python -m mirro_worker",
+    "test": "python -m unittest discover -s tests -t ."
+  }
+}

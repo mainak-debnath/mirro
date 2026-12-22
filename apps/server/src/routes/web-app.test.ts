@@ -34,6 +34,19 @@ describe('serving the web app', () => {
     expect(response.body).toContain('mirro-shell');
   });
 
+  it('never caches the page but caches fingerprinted files', async () => {
+    const page = await app.inject({ url: '/boards/x' });
+    expect(page.headers['cache-control']).toBe('no-cache');
+    const script = await app.inject({ url: '/main.js' });
+    expect(script.headers['cache-control']).toContain('immutable');
+  });
+
+  it('answers a missing file with 404 rather than the app page', async () => {
+    const response = await app.inject({ url: '/main-OLDHASH.js' });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain('mirro-shell');
+  });
+
   it('never hides unknown API routes behind the app', async () => {
     const response = await app.inject({ url: '/api/nope' });
     expect(response.statusCode).toBe(404);

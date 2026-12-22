@@ -12,6 +12,8 @@ const envSchema = z.object({
   /** Postgres connection string. When unset, an in-process database is used (dev/test only). */
   DATABASE_URL: z.string().optional(),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
+  /** Shared secret the AI worker sends to claim jobs. Defaults to JWT_SECRET in production. */
+  WORKER_SECRET: z.string().min(16).default('dev-only-worker-secret'),
   /** Folder holding the built web app. Served when it exists; the API still works without it. */
   WEB_DIST: z.string().default('../web/dist/web/browser'),
   /** Enables the /api/eval/* test hooks. Must stay off in normal deployments. */
@@ -32,6 +34,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const config = parsed.data;
   if (config.NODE_ENV === 'production' && config.JWT_SECRET === 'dev-only-secret-change-me') {
     throw new Error('Invalid configuration:\n  JWT_SECRET must be set in production');
+  }
+  if (config.NODE_ENV === 'production' && config.WORKER_SECRET === 'dev-only-worker-secret') {
+    // Not set explicitly: reuse the signing secret rather than leave the worker door on a known password.
+    // start.sh does the same for the worker, so the two always agree.
+    return { ...config, WORKER_SECRET: config.JWT_SECRET };
   }
   return config;
 }

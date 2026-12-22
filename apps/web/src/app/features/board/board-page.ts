@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { can } from '@mirro/shared';
+import { can, type AiJob, type CreateAiJobInput } from '@mirro/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -27,6 +27,7 @@ import type {
   ShareLink,
 } from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
+import { applyAiResult } from '../../canvas/ai-apply';
 import { CanvasController, type Tool } from '../../canvas/canvas-controller';
 import { FILL_COLORS, colorForUser } from '../../canvas/palette';
 import { NotificationBell } from '../notifications/notification-bell';
@@ -184,6 +185,19 @@ export class BoardPage implements OnDestroy {
       .filter((m) => m.displayName.toLowerCase().includes(query))
       .slice(0, 5);
   });
+
+  // ---- AI facilitator state ----
+  readonly aiMenuOpen = signal(false);
+  readonly aiPrompt = signal('');
+  readonly aiJob = signal<AiJob | null>(null);
+  readonly aiNotice = signal('');
+  readonly selectedNoteIds = signal<string[]>([]);
+  readonly aiBusy = computed(() => {
+    const status = this.aiJob()?.status;
+    return status === 'queued' || status === 'running';
+  });
+  private aiDismissTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
 
   readonly historyOpen = signal(false);
   readonly versions = signal<BoardVersion[]>([]);
@@ -377,6 +391,70 @@ export class BoardPage implements OnDestroy {
     } catch (error) {
       this.error.set(errorMessage(error));
     }
+  }
+
+  // ---- AI facilitator -----------------------------------------------------------
+
+  toggleAiMenu(): void {
+    this.aiMenuOpen.update((open) => !open);
+  }
+
+  async runAi(kind: CreateAiJobInput['kind']): Promise<void> {
+    if (this.aiBusy()) return;
+    let request: CreateAiJobInput;
+    if (kind === 'cluster') request = { kind, objectIds: this.selectedNoteIds() };
+    else if (kind === 'diagram') request = { kind, prompt: this.aiPrompt().trim() };
+    else request = { kind };
+
+    this.aiMenuOpen.set(false);
+    this.aiNotice.set('');
+    clearTimeout(this.aiDismissTimer);
+    try {
+      const { job } = await firstValueFrom(this.api.createAiJob(this.boardId(), request));
+      this.aiJob.set(job);
+      await this.followAiJob(job.id);
+    } catch (error) {
+      this.aiJob.set(null);
+      this.aiNotice.set(errorMessage(error));
+      this.dismissAiNoticeSoon(8000);
+    }
+  }
+
+  /** Checks on the job every moment until the worker is done, then puts the result on the board. */
+  private async followAiJob(jobId: string): Promise<void> {
+    const deadline = Date.now() + 3 * 60_000;
+    while (!this.destroyed && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const { job } = await firstValueFrom(this.api.getAiJob(this.boardId(), jobId));
+      this.aiJob.set(job);
+      if (job.status === 'failed') {
+        this.aiJob.set(null);
+        this.aiNotice.set(job.error ?? 'The facilitator could not finish');
+        return this.dismissAiNoticeSoon(8000);
+      }
+      if (job.status === 'done') return this.finishAiJob(job);
+    }
+    this.aiJob.set(null);
+    if (!this.destroyed) {
+      this.aiNotice.set('The facilitator is taking too long. Please try again.');
+      this.dismissAiNoticeSoon(8000);
+    }
+  }
+
+  private finishAiJob(job: AiJob): void {
+    const { store, controller } = this;
+    this.aiJob.set(null);
+    if (!store || !controller) return;
+    const touched = applyAiResult(store, job, controller.viewCenter(), controller.contentRects());
+    controller.selectIds(touched);
+    controller.revealObjects(touched);
+    this.aiNotice.set(`Added ${touched.length} objects. Press Ctrl+Z to undo.`);
+    this.dismissAiNoticeSoon(7000);
+  }
+
+  private dismissAiNoticeSoon(ms: number): void {
+    clearTimeout(this.aiDismissTimer);
+    this.aiDismissTimer = setTimeout(() => this.aiNotice.set(''), ms);
   }
 
   // ---- comments ---------------------------------------------------------------
@@ -586,6 +664,12 @@ export class BoardPage implements OnDestroy {
     this.ready.set(store.isReady);
     this.tool.set(controller.tool);
     this.selectionSize.set(controller.selection.size);
+    this.selectedNoteIds.set(
+      controller
+        .selectedObjects()
+        .filter((o) => o.type === 'sticky' && o.text.trim())
+        .map((o) => o.id),
+    );
     this.selectedId.set(
       controller.selection.size === 1 ? ([...controller.selection][0] ?? null) : null,
     );
@@ -632,6 +716,8 @@ export class BoardPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    clearTimeout(this.aiDismissTimer);
     clearInterval(this.commentTimer);
     this.controller?.destroy();
     this.store?.destroy();

@@ -1,12 +1,15 @@
 # One image runs the whole product: the API, realtime server and the built web app.
 FROM node:24-slim
-RUN corepack enable
+RUN corepack enable \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends python3 \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm build
 
 ENV NODE_ENV=production
-WORKDIR /app/apps/server
 EXPOSE 4000
-CMD ["node", "dist/index.js"]
+# Runs the server and the AI worker side by side; the worker is restarted if it ever stops.
+CMD ["sh", "/app/start.sh"]

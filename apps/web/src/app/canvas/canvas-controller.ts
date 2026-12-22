@@ -188,6 +188,31 @@ export class CanvasController {
     this.events.stateChanged();
   }
 
+  /** Zooms and pans so the given objects fill the screen (never zooming in past 100%). */
+  revealObjects(ids: Iterable<string>): void {
+    const rects = [...ids].flatMap((id) => {
+      const o = this.store.get(id);
+      return o ? [o.type === 'connector' ? this.connectorBounds(o) : boundsOf(o)] : [];
+    });
+    const bounds = unionRect(rects);
+    if (!bounds) return;
+    this.view.fit(bounds, this.width, Math.max(200, this.height - 150), 120);
+    if (this.view.scale > 1) {
+      this.view.zoomAt({ x: this.width / 2, y: this.height / 2 }, 1 / this.view.scale);
+      this.view.x = bounds.x + bounds.w / 2 - this.width / 2;
+      this.view.y = bounds.y + bounds.h / 2 - (this.height - 150) / 2;
+    }
+    this.invalidate();
+    this.events.stateChanged();
+  }
+
+  /** Everything currently on the board, as rectangles. */
+  contentRects(): Rect[] {
+    return this.store
+      .objects()
+      .map((o) => (o.type === 'connector' ? this.connectorBounds(o) : boundsOf(o)));
+  }
+
   selectedObjects(): BoardObject[] {
     return [...this.selection].flatMap((id) => {
       const object = this.store.get(id);
@@ -285,6 +310,22 @@ export class CanvasController {
     });
     this.selection.clear();
     copies.forEach((newId) => this.selection.add(newId));
+    this.events.stateChanged();
+    this.invalidate();
+  }
+
+  /** The point in the world at the middle of the screen. */
+  viewCenter(): { x: number; y: number } {
+    return {
+      x: this.view.x + this.width / 2 / this.view.scale,
+      y: this.view.y + this.height / 2 / this.view.scale,
+    };
+  }
+
+  /** Selects exactly these objects (ones that no longer exist are ignored). */
+  selectIds(ids: Iterable<string>): void {
+    this.selection.clear();
+    for (const id of ids) if (this.store.get(id)) this.selection.add(id);
     this.events.stateChanged();
     this.invalidate();
   }

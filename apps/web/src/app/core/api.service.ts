@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import type { AiJob, CreateAiJobInput } from '@mirro/shared';
 import type {
   AppNotification,
   Board,
@@ -90,6 +91,14 @@ export class ApiService {
 
   restoreVersion(boardId: string, versionId: number) {
     return this.http.post<void>(`/api/boards/${boardId}/versions/${versionId}/restore`, {});
+  }
+
+  createAiJob(boardId: string, input: CreateAiJobInput) {
+    return this.http.post<{ job: AiJob }>(`/api/boards/${boardId}/ai/jobs`, input);
+  }
+
+  getAiJob(boardId: string, jobId: string) {
+    return this.http.get<{ job: AiJob }>(`/api/boards/${boardId}/ai/jobs/${jobId}`);
   }
 
   listComments(boardId: string) {
