@@ -2,36 +2,60 @@
 
 A realtime collaborative whiteboard with an AI facilitator.
 
-Many people edit one infinite canvas at the same time without conflicts, offline
-edits merge cleanly on reconnect, and an assistant can cluster sticky notes,
-turn text into diagrams and summarise the board.
+Many people edit one infinite canvas at the same time without conflicts, edits made offline merge
+cleanly on reconnect, and an assistant can group sticky notes, turn a sentence into a diagram and
+summarise the board.
 
-> Status: work in progress.
+**Live demo:** https://mirro-1rmq.onrender.com (free hosting: the first visit after a quiet period
+takes about a minute to wake up).
 
-## Planned services
+## What it does
+
+- **Canvas:** sticky notes, rectangles, ellipses, text, connectors and frames. Pan, zoom, rotate,
+  resize, multi-select, copy and paste, minimap. Smooth with 2,000 objects.
+- **Realtime:** live cursors and names, ten or more editors at once, built on a CRDT (Yjs) so
+  simultaneous edits merge instead of overwriting.
+- **Offline:** work without a connection; changes are saved in the browser and merge on reconnect.
+- **Access:** workspaces and boards with owner, editor, commenter and viewer roles, enforced on the
+  server, plus share links per role.
+- **History:** save named versions, restore any of them without losing the way forward.
+- **Comments:** comment on an object, mention people with `@name`, get notifications.
+- **AI facilitator:** group notes into themes, draw a diagram from text, summarise the board. Runs
+  in the background with progress, and the result is a normal edit you can undo.
+- **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm and
+  User flow starters.
+- Light and dark themes.
+
+## How it is built
 
 | Service        | Path              | Responsibility                                         |
 | -------------- | ----------------- | ------------------------------------------------------ |
-| Web client     | `apps/web`        | Angular shell and canvas engine (pan, zoom, shapes)    |
+| Web client     | `apps/web`        | Angular app and a canvas engine (pan, zoom, drawing)   |
 | Server         | `apps/server`     | Auth, workspaces, roles, realtime sync (Yjs), REST API |
 | AI worker      | `apps/worker`     | Async jobs: clustering, text-to-diagram, board summary |
-| Shared package | `packages/shared` | Object schema, roles and permissions shared by all     |
+| Shared package | `packages/shared` | Object schema, roles and AI contracts used by all      |
 
-## Development
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit, how conflicts are
+resolved, how data is stored and how the AI edit stays undoable. [docs/INTERVIEW.md](docs/INTERVIEW.md)
+has short answers to the questions people usually ask about the design.
 
-Requirements: Node 22+ and pnpm.
+## Run it locally
+
+Requirements: Node 22+, pnpm and Python 3.12+ (for the AI worker).
 
 ```sh
 pnpm install   # installs everything and builds the shared package
-pnpm dev       # starts the API (port 4000) and the web app (port 4200)
+pnpm dev       # starts the API (4000), the web app (4200) and the AI worker
 ```
 
-Then open http://localhost:4200, create an account and a board. To try collaboration, open the
-board in a second (private) window with another account and join it through **Share**.
+Open http://localhost:4200, create an account and a board. To try collaboration, open the board
+in a second (private) window with another account and join it through **Share**.
 
-In development the server keeps its data in `apps/server/.data/` (an embedded Postgres), so no
-database needs installing. Delete that folder to start fresh. Set `DATABASE_URL` to use a real
+In development the server keeps its data in `apps/server/.data/` (an embedded Postgres), so
+nothing needs installing. Delete that folder to start fresh. Set `DATABASE_URL` to use a real
 Postgres instead.
+
+`pnpm dev` also starts the AI worker. Without a model key it uses a built-in rule-based provider, so the AI menu works offline too.
 
 | Command          | What it does                      |
 | ---------------- | --------------------------------- |
@@ -41,10 +65,42 @@ Postgres instead.
 | `pnpm build`     | Production build of every package |
 | `pnpm format`    | Prettier                          |
 
+`pnpm test` includes the worker's Python tests (`python -m unittest`).
+
 On Windows PowerShell, if scripts are blocked, run
 `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once.
 
-More documentation will live in `docs/` as the system takes shape.
+## Configuration
+
+Everything is set by environment variable.
+
+| Variable        | Used by | Purpose                                                                                       |
+| --------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `NODE_ENV`      | server  | Set to `production` when deployed.                                                            |
+| `JWT_SECRET`    | server  | Signs sessions (16+ characters). Required in production.                                      |
+| `DATABASE_URL`  | server  | Postgres connection string. Without it an embedded local database is used.                    |
+| `PORT`          | server  | Port to listen on (default 4000).                                                             |
+| `WEB_DIST`      | server  | Folder of the built web app (default `../web/dist/web/browser`).                              |
+| `EVAL_MODE`     | server  | `true` enables the `/api/eval/*` test hooks. Leave off for real use.                          |
+| `WORKER_SECRET` | both    | Shared secret between server and worker. Defaults to `JWT_SECRET` in production.              |
+| `MIRRO_API_URL` | worker  | Where the server is (default `http://127.0.0.1:4000`).                                        |
+| `LLM_API_KEY`   | worker  | Key for an OpenAI-compatible model. Without it the rule-based provider is used.               |
+| `LLM_BASE_URL`  | worker  | Base URL of that API (for example `https://generativelanguage.googleapis.com/v1beta/openai`). |
+| `LLM_MODEL`     | worker  | Model name to request.                                                                        |
+
+Never commit keys. Set them in your host's dashboard.
+
+## Test hooks
+
+When `EVAL_MODE=true` the server exposes a small API for automated checks. All of it goes through
+the same Yjs document the canvas uses, so changes made through it appear live on open boards.
+
+- `POST /api/eval/session` returns `{ board_id, owner_token, editor_token, commenter_token, viewer_token }`.
+- `GET /api/boards/{id}/objects` returns `{ "objects": [...] }`.
+- `POST /api/boards/{id}/objects` creates an object and returns `{ "id" }`
+  (types: `sticky`, `rect`, `ellipse`, `text`, `connector`, `frame`).
+- `PATCH /api/boards/{id}/objects/{objectId}` updates fields.
+- Authenticate with `Authorization: Bearer <token>`.
 
 ## Deployment
 
@@ -56,16 +112,11 @@ pnpm build
 cd apps/server && node dist/index.js
 ```
 
-Configuration is by environment variable:
+A `Dockerfile` builds one image that runs the server and the AI worker (`start.sh`), and
+`render.yaml` describes a [Render](https://render.com) service for it. Database migrations run
+automatically on start. See the deployment notes in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-| Variable       | Purpose                                                                   |
-| -------------- | ------------------------------------------------------------------------- |
-| `NODE_ENV`     | Set to `production`.                                                      |
-| `JWT_SECRET`   | Signing secret for sessions (16+ characters). Required in production.     |
-| `DATABASE_URL` | Postgres connection string. Without it a local embedded database is used. |
-| `EVAL_MODE`    | `true` enables the `/api/eval/*` test hooks. Leave off for real use.      |
-| `PORT`         | Port to listen on (default 4000).                                         |
-| `WEB_DIST`     | Folder of the built web app (default `../web/dist/web/browser`).          |
+## Contributing
 
-A `Dockerfile` builds one image that runs everything, and `render.yaml` describes a
-[Render](https://render.com) service for it. Database migrations run automatically on start.
+Work on a branch named `type/short-description`, keep commits small and focused, and open a pull
+request. CI runs lint, format check, typecheck, build and all tests.
