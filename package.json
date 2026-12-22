@@ -9,7 +9,7 @@
   },
   "scripts": {
     "postinstall": "pnpm --filter @mirro/shared build",
-    "dev": "pnpm --parallel --filter @mirro/server --filter @mirro/web run dev",
+    "dev": "pnpm --parallel --filter @mirro/server --filter @mirro/web --filter @mirro/worker run dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
