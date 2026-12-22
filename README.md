@@ -36,8 +36,7 @@ takes about a minute to wake up).
 | Shared package | `packages/shared` | Object schema, roles and AI contracts used by all      |
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit, how conflicts are
-resolved, how data is stored and how the AI edit stays undoable. [docs/INTERVIEW.md](docs/INTERVIEW.md)
-has short answers to the questions people usually ask about the design.
+resolved, how data is stored and how the AI edit stays undoable.
 
 ## Run it locally
 
