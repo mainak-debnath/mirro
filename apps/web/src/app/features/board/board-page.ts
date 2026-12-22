@@ -158,7 +158,12 @@ export class BoardPage implements OnDestroy {
   constructor() {
     afterNextRender(() => void this.init());
     // Keep the canvas colours in step with the app theme.
-    effect(() => this.controller?.setTheme(this.themeService.theme()));
+    effect(() => {
+      // Read the signal first: if the controller does not exist yet, `?.` would skip the
+      // read and the effect would never learn that the theme changed.
+      const theme = this.themeService.theme();
+      this.controller?.setTheme(theme);
+    });
   }
 
   private async init(): Promise<void> {
