@@ -2,6 +2,7 @@ import {
   Component,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -15,6 +16,7 @@ import { can } from '@mirro/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { ThemeService } from '../../core/theme.service';
 import type { Board, BoardMember, Role, ShareLink } from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { CanvasController, type Tool } from '../../canvas/canvas-controller';
@@ -94,6 +96,7 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
 export class BoardPage implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  readonly themeService = inject(ThemeService);
 
   /** Bound from the `:boardId` route parameter. */
   readonly boardId = input.required<string>();
@@ -123,6 +126,10 @@ export class BoardPage implements OnDestroy {
   readonly peers = signal<Presence[]>([]);
   readonly editing = signal(false);
   readonly objectCount = signal(0);
+  readonly canRotateSelection = signal(false);
+  readonly minimapOn = signal(true);
+  /** Where the floating selection toolbar sits (screen pixels), or null when hidden. */
+  readonly inspector = signal<{ x: number; y: number } | null>(null);
 
   readonly statusText = computed(() => STATUS_TEXT[this.status()]);
   readonly canEdit = computed(() => {
@@ -139,6 +146,8 @@ export class BoardPage implements OnDestroy {
 
   constructor() {
     afterNextRender(() => void this.init());
+    // Keep the canvas colours in step with the app theme.
+    effect(() => this.controller?.setTheme(this.themeService.theme()));
   }
 
   private async init(): Promise<void> {
@@ -166,9 +175,13 @@ export class BoardPage implements OnDestroy {
     });
     this.controller = new CanvasController(this.canvasRef().nativeElement, this.store, {
       stateChanged: () => this.syncUi(),
-      framePainted: () => this.positionEditor(),
+      framePainted: () => {
+        this.positionEditor();
+        this.updateInspector();
+      },
     });
     this.controller.canEdit = this.canEdit();
+    this.controller.setTheme(this.themeService.theme());
     this.store.subscribe(() => this.syncUi());
     this.store.onPresenceChange(() => this.peers.set(this.store?.presence() ?? []));
 
@@ -223,6 +236,35 @@ export class BoardPage implements OnDestroy {
     this.controller?.deleteSelection();
   }
 
+  rotate(degrees: number): void {
+    this.controller?.rotateSelection(degrees);
+  }
+
+  toggleMinimap(): void {
+    this.controller?.toggleMinimap();
+    this.minimapOn.set(this.controller?.minimapOn ?? true);
+  }
+
+  /** Floats the selection toolbar just above whatever is selected, or below if there is no room. */
+  private updateInspector(): void {
+    const controller = this.controller;
+    const rect = controller?.selectionScreenRect();
+    if (!controller || !rect || this.editing() || !this.canEdit()) {
+      if (this.inspector() !== null) this.inspector.set(null);
+      return;
+    }
+    const canvas = this.canvasRef().nativeElement;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const x = Math.min(Math.max(rect.x + rect.w / 2, 190), width - 190);
+    let y = rect.y - 92;
+    if (y < 70) y = Math.min(rect.y + rect.h + 40, height - 150);
+
+    const previous = this.inspector();
+    if (previous && Math.abs(previous.x - x) < 0.5 && Math.abs(previous.y - y) < 0.5) return;
+    this.inspector.set({ x, y });
+  }
+
   // ---- text editing overlay --------------------------------------------------
 
   onEditorInput(event: Event): void {
@@ -257,8 +299,9 @@ export class BoardPage implements OnDestroy {
       height: `${rect.h}px`,
       fontSize: `${baseFont * scale}px`,
       padding: `${padding}px`,
-      background:
-        object.type === 'sticky' ? (object.color ?? FILL_COLORS[0]) : 'rgba(255,255,255,0.92)',
+      background: object.type === 'sticky' ? (object.color ?? FILL_COLORS[0]) : 'var(--surface)',
+      color: object.type === 'sticky' ? '#2b2f45' : 'var(--text)',
+      transform: `rotate(${object.rotation ?? 0}deg)`,
       textAlign: object.type === 'rect' || object.type === 'ellipse' ? 'center' : 'left',
     });
   }
@@ -339,6 +382,8 @@ export class BoardPage implements OnDestroy {
     this.canRedo.set(store.canRedo);
     this.peers.set(store.presence());
     this.objectCount.set(store.objects().length);
+    this.canRotateSelection.set(controller.canRotateSelection());
+    this.minimapOn.set(controller.minimapOn);
     this.hasColorTarget.set(
       controller
         .selectedObjects()
