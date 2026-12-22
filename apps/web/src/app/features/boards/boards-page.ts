@@ -1,3 +1,4 @@
+import { TEMPLATES } from '../../canvas/templates';
 import type { OnInit } from '@angular/core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -33,6 +34,8 @@ export class BoardsPage implements OnInit {
 
   newWorkspaceName = '';
   newBoardTitle = '';
+  newBoardTemplate = '';
+  readonly templates = TEMPLATES;
   joinLink = '';
 
   readonly themeService = inject(ThemeService);
@@ -143,9 +146,13 @@ export class BoardsPage implements OnInit {
     if (!parsed.success) return this.fail(parsed.error.issues[0]?.message);
     try {
       const { board } = await firstValueFrom(this.api.createBoard(workspaceId, parsed.data.title));
+      const template = this.newBoardTemplate;
       this.newBoardTitle = '';
+      this.newBoardTemplate = '';
       this.error.set('');
-      await this.router.navigate(['/boards', board.id]);
+      await this.router.navigate(['/boards', board.id], {
+        queryParams: template ? { template } : undefined,
+      });
     } catch (error) {
       this.error.set(errorMessage(error));
     }

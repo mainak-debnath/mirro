@@ -12,7 +12,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { can, type AiJob, type CreateAiJobInput } from '@mirro/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
@@ -28,6 +28,16 @@ import type {
 } from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { applyAiResult } from '../../canvas/ai-apply';
+import {
+  boardToSvg,
+  canvasToBlob,
+  downloadBlob,
+  fileNameFor,
+  renderBoardToCanvas,
+} from '../../canvas/export';
+import { jpegToPdf } from '../../canvas/pdf';
+import { applyTemplate, templateById } from '../../canvas/templates';
+import { LIGHT_THEME } from '../../canvas/theme';
 import { CanvasController, type Tool } from '../../canvas/canvas-controller';
 import { FILL_COLORS, colorForUser } from '../../canvas/palette';
 import { NotificationBell } from '../notifications/notification-bell';
@@ -106,6 +116,7 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
 export class BoardPage implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly themeService = inject(ThemeService);
 
@@ -188,6 +199,8 @@ export class BoardPage implements OnDestroy {
 
   // ---- AI facilitator state ----
   readonly aiMenuOpen = signal(false);
+  readonly exportMenuOpen = signal(false);
+  readonly hasContent = signal(false);
   readonly aiPrompt = signal('');
   readonly aiJob = signal<AiJob | null>(null);
   readonly aiNotice = signal('');
@@ -270,9 +283,25 @@ export class BoardPage implements OnDestroy {
     const fitOnce = this.store.subscribe(() => {
       if (this.store?.isReady) {
         fitOnce();
+        this.addTemplateFromLink();
         this.controller?.fitToContent();
       }
     });
+  }
+
+  /** A new board made from a template arrives as `?template=<id>`; fill it in once, then tidy the address. */
+  private addTemplateFromLink(): void {
+    const id = this.route.snapshot.queryParamMap.get('template');
+    if (!id) return;
+    void this.router.navigate([], {
+      queryParams: { template: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    const template = templateById(id);
+    const { store } = this;
+    if (!template || !store || !this.canEdit() || store.objects().length > 0) return;
+    applyTemplate(store, template, { x: 0, y: 0 });
   }
 
   // ---- toolbar actions -------------------------------------------------------
@@ -394,6 +423,39 @@ export class BoardPage implements OnDestroy {
   }
 
   // ---- AI facilitator -----------------------------------------------------------
+
+  /** Saves the whole board as a picture, vector file or PDF. Always light, so it prints well. */
+  async exportBoard(format: 'png' | 'svg' | 'pdf'): Promise<void> {
+    this.exportMenuOpen.set(false);
+    const objects = this.store?.objects() ?? [];
+    const title = this.board()?.title ?? 'board';
+    try {
+      if (format === 'svg') {
+        const svg = boardToSvg(objects, LIGHT_THEME);
+        if (svg)
+          downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), fileNameFor(title, 'svg'));
+        return;
+      }
+      const canvas = renderBoardToCanvas(objects, LIGHT_THEME);
+      if (!canvas) return;
+      if (format === 'png') {
+        const blob = await canvasToBlob(canvas, 'image/png');
+        if (blob) downloadBlob(blob, fileNameFor(title, 'png'));
+        return;
+      }
+      const jpeg = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+      if (!jpeg) return;
+      const bytes = new Uint8Array(await jpeg.arrayBuffer());
+      const pdf = jpegToPdf(bytes, canvas.width, canvas.height);
+      downloadBlob(
+        new Blob([pdf as BlobPart], { type: 'application/pdf' }),
+        fileNameFor(title, 'pdf'),
+      );
+    } catch {
+      this.aiNotice.set('Could not export this board. Try a smaller area or another format.');
+      this.dismissAiNoticeSoon(8000);
+    }
+  }
 
   toggleAiMenu(): void {
     this.aiMenuOpen.update((open) => !open);
@@ -664,6 +726,7 @@ export class BoardPage implements OnDestroy {
     this.ready.set(store.isReady);
     this.tool.set(controller.tool);
     this.selectionSize.set(controller.selection.size);
+    this.hasContent.set(store.objects().length > 0);
     this.selectedNoteIds.set(
       controller
         .selectedObjects()

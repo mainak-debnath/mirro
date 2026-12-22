@@ -92,6 +92,18 @@
           />
           <button class="btn primary" type="submit">Create</button>
         </div>
+        <select
+          class="input template-pick"
+          name="template"
+          [(ngModel)]="newBoardTemplate"
+          aria-label="Start from a template"
+          data-testid="template-pick"
+        >
+          <option value="">Blank board</option>
+          @for (t of templates; track t.id) {
+          <option [value]="t.id">{{ t.name }}: {{ t.description }}</option>
+          }
+        </select>
       </form>
 
       <form class="action-card" (ngSubmit)="joinWithLink()">

@@ -116,6 +116,49 @@
         </div>
         }
       </div>
+      } @if (hasContent()) {
+      <div class="ai-wrap">
+        <button
+          type="button"
+          class="chip icon-chip"
+          (click)="exportMenuOpen.update((open) => !open)"
+          aria-label="Export"
+          data-tip="Export"
+          data-testid="export-btn"
+        >
+          <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
+        </button>
+        @if (exportMenuOpen()) {
+        <div class="ai-shield" (click)="exportMenuOpen.set(false)" role="presentation"></div>
+        <div class="ai-menu export-menu" role="menu" data-testid="export-menu">
+          <h3>Export the whole board</h3>
+          <button
+            type="button"
+            class="ai-item"
+            (click)="exportBoard('png')"
+            data-testid="export-png"
+          >
+            <b>PNG image</b><span>A sharp picture, good for slides and chat</span>
+          </button>
+          <button
+            type="button"
+            class="ai-item"
+            (click)="exportBoard('svg')"
+            data-testid="export-svg"
+          >
+            <b>SVG vector</b><span>Scales without blur and opens in design tools</span>
+          </button>
+          <button
+            type="button"
+            class="ai-item"
+            (click)="exportBoard('pdf')"
+            data-testid="export-pdf"
+          >
+            <b>PDF document</b><span>One page, ready to print or send</span>
+          </button>
+        </div>
+        }
+      </div>
       }
 
       <app-notification-bell />

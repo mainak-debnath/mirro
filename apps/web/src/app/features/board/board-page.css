@@ -804,6 +804,10 @@ kbd {
   animation: pop 0.2s var(--ease) both;
 }
 
+.export-menu {
+  width: 290px;
+}
+
 .ai-menu h3 {
   margin: 4px 8px;
   font-size: 11px;
