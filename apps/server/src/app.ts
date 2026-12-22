@@ -27,6 +27,9 @@ import { EvalSessionService } from './services/eval-session.js';
 import { evalRoutes } from './routes/eval.js';
 import { objectRoutes } from './routes/objects.js';
 import { webAppRoutes } from './routes/web-app.js';
+import { BoardVersionService } from './services/board-versions.js';
+import { BoardVersionsRepository } from './repositories/board-versions.js';
+import { versionRoutes } from './routes/versions.js';
 import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
@@ -51,7 +54,12 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   registerErrorHandler(app);
   app.decorateRequest('user', null);
 
-  const rooms = new RoomManager(new BoardDocumentsRepository(db), roomOptions);
+  // The version service is created further down; compaction only runs once requests arrive.
+  const rooms = new RoomManager(new BoardDocumentsRepository(db), {
+    ...roomOptions,
+    onCompact: (boardId, state): Promise<void> =>
+      versionService.recordState(boardId, 'Auto-saved', state),
+  });
 
   // Live rooms must be saved before the database goes away, so one hook does both in order.
   app.addHook('onClose', async () => {
@@ -81,6 +89,9 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   });
   app.register(boardRoutes({ boardService, authenticate }), { prefix: '/api/boards' });
   app.register(shareLinkRoutes({ shareLinkService, authenticate }), { prefix: '/api' });
+
+  const versionService = new BoardVersionService(new BoardVersionsRepository(db), rooms, access);
+  app.register(versionRoutes({ versionService, authenticate }), { prefix: '/api/boards' });
 
   const objectsService = new BoardObjectsService(rooms, access);
   app.register(objectRoutes({ objectsService, authenticate }), { prefix: '/api/boards' });

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { createObject, deleteObject, getObject, listObjects, patchObject } from './board-doc.js';
+import {
+  createObject,
+  deleteObject,
+  getObject,
+  listObjects,
+  patchObject,
+  replaceObjects,
+} from './board-doc.js';
 
 const sticky = { type: 'sticky', x: 0, y: 0, w: 100, h: 100, text: 'hi' } as const;
 
@@ -76,5 +83,40 @@ describe('board document helpers', () => {
     sync(a, b);
     expect(listObjects(a)).toHaveLength(2);
     expect(listObjects(b)).toHaveLength(2);
+  });
+});
+
+describe('replaceObjects', () => {
+  it('makes the board match an older state: removes, restores and resets fields', () => {
+    const doc = new Y.Doc();
+    const kept = createObject(doc, { ...sticky, text: 'kept', color: '#fff' });
+    const removed = createObject(doc, { ...sticky, text: 'will be removed' });
+    const earlier = listObjects(doc);
+
+    patchObject(doc, kept.id, { text: 'changed', rotation: 30 });
+    deleteObject(doc, removed.id);
+    createObject(doc, { ...sticky, text: 'added later' });
+
+    replaceObjects(doc, earlier);
+
+    const after = listObjects(doc).sort((a, b) => a.text.localeCompare(b.text));
+    expect(after.map((o) => o.text)).toEqual(['kept', 'will be removed']);
+    expect(getObject(doc, kept.id)).toEqual(earlier.find((o) => o.id === kept.id));
+    expect(getObject(doc, kept.id)!.rotation).toBeUndefined();
+  });
+
+  it('is one update that other replicas can merge', () => {
+    const a = new Y.Doc();
+    const b = new Y.Doc();
+    const note = createObject(a, sticky);
+    sync(a, b);
+    const earlier = listObjects(a);
+
+    patchObject(a, note.id, { text: 'edited' });
+    sync(a, b);
+    replaceObjects(a, earlier);
+    sync(a, b);
+
+    expect(getObject(b, note.id)!.text).toBe('hi');
   });
 });

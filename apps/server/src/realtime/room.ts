@@ -20,6 +20,8 @@ export interface RoomOptions {
   /** Fold the update log into a snapshot after this many updates. */
   compactEvery: number;
   onError: (error: unknown) => void;
+  /** Called after each compaction with the full state, e.g. to keep a history point. */
+  onCompact?: (boardId: string, state: Uint8Array) => Promise<void>;
 }
 
 /**
@@ -115,8 +117,10 @@ export class Room {
    * already contains is harmless because Yjs updates are idempotent.
    */
   private async writeSnapshot(): Promise<void> {
-    await this.repo.saveSnapshot(this.boardId, Y.encodeStateAsUpdate(this.doc), this.lastSavedId);
+    const state = Y.encodeStateAsUpdate(this.doc);
+    await this.repo.saveSnapshot(this.boardId, state, this.lastSavedId);
     this.updatesSinceSnapshot = 0;
+    await this.options.onCompact?.(this.boardId, state);
   }
 
   /** Waits for pending saves, then compacts. Used when a room goes idle and on shutdown. */

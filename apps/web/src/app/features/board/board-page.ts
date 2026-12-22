@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   afterNextRender,
@@ -17,7 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ThemeService } from '../../core/theme.service';
-import type { Board, BoardMember, Role, ShareLink } from '../../core/models';
+import type { Board, BoardMember, BoardVersion, Role, ShareLink } from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { CanvasController, type Tool } from '../../canvas/canvas-controller';
 import { FILL_COLORS, colorForUser } from '../../canvas/palette';
@@ -89,7 +90,7 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
  */
 @Component({
   selector: 'app-board-page',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DatePipe],
   templateUrl: './board-page.html',
   styleUrl: './board-page.css',
 })
@@ -137,6 +138,16 @@ export class BoardPage implements OnDestroy {
     return role ? can(role, 'board:edit') : false;
   });
   readonly isOwner = computed(() => this.role() === 'owner');
+
+  readonly canRestore = computed(() => {
+    const role = this.role();
+    return role ? can(role, 'board:restore') : false;
+  });
+  readonly historyOpen = signal(false);
+  readonly versions = signal<BoardVersion[]>([]);
+  readonly versionLabel = signal('');
+  readonly historyBusy = signal(false);
+  readonly restoredId = signal<number | null>(null);
 
   readonly shareOpen = signal(false);
   readonly members = signal<BoardMember[]>([]);
@@ -317,6 +328,59 @@ export class BoardPage implements OnDestroy {
       this.board.set(updated);
     } catch (error) {
       this.error.set(errorMessage(error));
+    }
+  }
+
+  // ---- version history ---------------------------------------------------------
+
+  async openHistory(): Promise<void> {
+    this.historyOpen.set(true);
+    this.restoredId.set(null);
+    await this.loadVersions();
+  }
+
+  closeHistory(): void {
+    this.historyOpen.set(false);
+  }
+
+  private async loadVersions(): Promise<void> {
+    try {
+      const { versions } = await firstValueFrom(this.api.listVersions(this.boardId()));
+      this.versions.set(versions);
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    }
+  }
+
+  async saveVersion(): Promise<void> {
+    this.historyBusy.set(true);
+    try {
+      await firstValueFrom(this.api.saveVersion(this.boardId(), this.versionLabel()));
+      this.versionLabel.set('');
+      await this.loadVersions();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.historyBusy.set(false);
+    }
+  }
+
+  async restoreVersion(version: BoardVersion): Promise<void> {
+    if (
+      !confirm(
+        `Restore “${version.label}”? Everyone's canvas will change. The current board is kept as “Before restore”.`,
+      )
+    )
+      return;
+    this.historyBusy.set(true);
+    try {
+      await firstValueFrom(this.api.restoreVersion(this.boardId(), version.id));
+      this.restoredId.set(version.id);
+      await this.loadVersions();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.historyBusy.set(false);
     }
   }
 

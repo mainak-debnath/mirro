@@ -33,3 +33,12 @@ export interface AuthResponse {
   token: string;
   user: PublicUser;
 }
+
+export interface BoardVersion {
+  id: number;
+  label: string;
+  kind: 'manual' | 'auto';
+  createdByName: string | null;
+  objectCount: number;
+  createdAt: string;
+}
