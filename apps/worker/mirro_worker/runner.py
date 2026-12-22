@@ -3,15 +3,15 @@ import time
 
 from .client import ServerClient, ServerError
 from .config import Config
-from .providers import MockProvider, OpenRouterProvider, Provider
+from .providers import MockProvider, OpenAICompatibleProvider, Provider
 from .tasks import run_job
 
 log = logging.getLogger("mirro_worker")
 
 
 def make_provider(config: Config) -> Provider:
-    if config.openrouter_key:
-        return OpenRouterProvider(config.openrouter_key, config.openrouter_model)
+    if config.llm_key:
+        return OpenAICompatibleProvider(config.llm_key, config.llm_base_url, config.llm_model)
     return MockProvider()
 
 

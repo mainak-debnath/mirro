@@ -1,6 +1,6 @@
 # Render blueprint: one web service built from the Dockerfile.
 # DATABASE_URL is a secret and is entered in the Render dashboard.
-# Optional: add OPENROUTER_API_KEY in the dashboard to use a real model for the AI facilitator.
+# Optional: add LLM_API_KEY (and LLM_BASE_URL, LLM_MODEL if not using OpenRouter) in the dashboard to use a real model for the AI facilitator.
 services:
   - type: web
     name: mirro

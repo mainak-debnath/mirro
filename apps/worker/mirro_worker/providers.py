@@ -36,16 +36,15 @@ class MockProvider:
         raise ProviderError(f"mock model does not know task {task!r}")
 
 
-class OpenRouterProvider:
-    """Talks to OpenRouter's OpenAI-compatible chat endpoint."""
+class OpenAICompatibleProvider:
+    """Talks to any chat endpoint that follows the OpenAI format (OpenRouter, Gemini, Groq, ...)."""
 
-    URL = "https://openrouter.ai/api/v1/chat/completions"
-
-    def __init__(self, api_key: str, model: str, timeout: float = 60.0) -> None:
+    def __init__(self, api_key: str, base_url: str, model: str, timeout: float = 60.0) -> None:
         self.api_key = api_key
+        self.url = f"{base_url.rstrip('/')}/chat/completions"
         self.model = model
         self.timeout = timeout
-        self.name = f"OpenRouter ({model})"
+        self.name = f"{model}"
 
     def complete(self, system: str, user: str) -> str:
         body = json.dumps(
@@ -60,7 +59,7 @@ class OpenRouterProvider:
             }
         ).encode()
         request = urllib.request.Request(
-            self.URL,
+            self.url,
             data=body,
             headers={
                 "Authorization": f"Bearer {self.api_key}",
@@ -73,4 +72,4 @@ class OpenRouterProvider:
                 payload = json.load(response)
             return payload["choices"][0]["message"]["content"]
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as error:
-            raise ProviderError(f"OpenRouter request failed: {error}") from error
+            raise ProviderError(f"model request failed: {error}") from error
