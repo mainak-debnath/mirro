@@ -1,0 +1,62 @@
+import json
+import unittest
+
+from mirro_worker.providers import MockProvider, ProviderError
+from mirro_worker.tasks import run_job
+
+
+class Scripted:
+    """A model that returns prepared answers one after another."""
+
+    name = "scripted"
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def complete(self, system, user):
+        self.calls.append(user)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+NOTES = {"notes": [{"id": "1", "text": "slow deploys"}, {"id": "2", "text": "deploys fail"}]}
+
+
+class RunJobTests(unittest.TestCase):
+    def test_mock_model_runs_every_kind_and_reports_progress(self):
+        steps = []
+        run = lambda kind, data: run_job(kind, data, MockProvider(), lambda p, m: steps.append((p, m)))  # noqa: E731
+        self.assertEqual(run("cluster", NOTES)["themes"][0]["label"], "Deploy")
+        self.assertEqual(len(run("diagram", {"prompt": "a -> b"})["nodes"]), 2)
+        self.assertIn("summary", run("summary", {"items": [{"type": "sticky", "text": "Fix it"}]}))
+        self.assertEqual([p for p, _ in steps[:3]], [10, 35, 85])
+
+    def test_a_bad_answer_is_retried_with_the_problem_spelled_out(self):
+        good = json.dumps({"themes": [{"label": "Deploys", "noteIds": ["1", "2"]}]})
+        model = Scripted("not json at all", good)
+        result = run_job("cluster", NOTES, model, lambda p, m: None)
+        self.assertEqual(result["themes"][0]["label"], "Deploys")
+        self.assertIn("previous answer was rejected", model.calls[1])
+
+    def test_falls_back_to_the_built_in_model_when_the_real_one_keeps_failing(self):
+        messages = []
+        model = Scripted("nope", "still nope")
+        result = run_job("cluster", NOTES, model, lambda p, m: messages.append(m))
+        self.assertEqual(result["themes"][0]["label"], "Deploy")
+        self.assertTrue(any("built-in" in m for m in messages))
+
+    def test_falls_back_when_the_model_is_unreachable(self):
+        model = Scripted(ProviderError("down"))
+        result = run_job("diagram", {"prompt": "a -> b"}, model, lambda p, m: None)
+        self.assertEqual(len(result["nodes"]), 2)
+
+    def test_unknown_job_kind(self):
+        with self.assertRaises(ValueError):
+            run_job("dance", {}, MockProvider(), lambda p, m: None)
+
+
+if __name__ == "__main__":
+    unittest.main()
