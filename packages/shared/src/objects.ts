@@ -40,6 +40,8 @@ const objectFields = {
   toId: z.string().max(64).optional(),
   /** Frame that contains this object, if any. */
   parentId: z.string().max(64).optional(),
+  /** Clockwise rotation in degrees around the object's centre. Missing means 0. */
+  rotation: coordinate.optional(),
 };
 
 export const boardObjectSchema = z.object({

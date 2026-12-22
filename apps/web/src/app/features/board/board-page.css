@@ -20,19 +20,20 @@
   touch-action: none;
 }
 
-/* floating panels */
+/* ---- floating glass panels ---- */
 .chip {
   position: absolute;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 5px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(1.4);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--shadow);
   z-index: 4;
+  animation: rise 0.55s var(--ease) both;
 }
 
 .top-left {
@@ -62,15 +63,18 @@
   font-weight: 650;
   letter-spacing: -0.01em;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 6px 8px;
   background: transparent;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .title:hover:not([readonly]),
 .title:focus {
   border-color: var(--border-strong);
-  background: #fff;
+  background: var(--surface);
   outline: none;
 }
 
@@ -78,19 +82,20 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   padding: 3px 9px;
   border-radius: 999px;
 }
 
 .status {
-  padding: 8px 12px;
+  padding: 9px 14px;
   gap: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 550;
   color: var(--muted);
+  animation-delay: 0.08s;
 }
 
 .status i {
@@ -101,12 +106,22 @@
 
 .status.live i {
   background: var(--success);
-  box-shadow: 0 0 0 4px rgba(18, 185, 129, 0.2);
+  animation: pulse 2.4s ease-out infinite;
 }
 
 .status.warn i {
   background: var(--warning);
   box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(18, 185, 129, 0.5);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgba(18, 185, 129, 0);
+  }
 }
 
 .peers {
@@ -123,23 +138,50 @@
   color: #fff;
   font-size: 12px;
   font-weight: 700;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
+  animation: pop 0.4s var(--ease) both;
 }
 
-/* icon buttons and tools */
+.icon-chip {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  color: var(--muted);
+  animation-delay: 0.12s;
+}
+
+.icon-chip svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-chip:hover {
+  color: var(--text);
+}
+
+/* ---- icon buttons and tools ---- */
 .icon-btn,
 .tool {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
-  color: #3a3f58;
+  color: var(--muted);
   text-decoration: none;
   position: relative;
-  transition: background 0.12s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.18s var(--ease);
 }
 
 .icon-btn svg,
@@ -162,6 +204,8 @@
 .icon-btn:hover:not(:disabled),
 .tool:hover:not(:disabled) {
   background: var(--surface-2);
+  color: var(--text);
+  transform: translateY(-1px);
 }
 
 .icon-btn:disabled,
@@ -170,97 +214,119 @@
   cursor: not-allowed;
 }
 
+.icon-btn.on {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
 .icon-btn.danger:hover:not(:disabled) {
-  background: #fdecee;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .tool.active {
   background: var(--gradient);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(91, 91, 240, 0.4);
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 6px 16px rgba(91, 91, 240, 0.45);
 }
 
 .sep {
   width: 1px;
   height: 22px;
-  margin: 0 4px;
+  margin: 0 5px;
   background: var(--border);
 }
 
-/* tooltips (pure CSS, shown above the control) */
+/* tooltips (pure CSS, above the control) */
 [data-tip]:hover::after {
   content: attr(data-tip);
   position: absolute;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 12px);
   left: 50%;
   transform: translateX(-50%);
   white-space: pre;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: #1c1f33;
-  color: #fff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 550;
   pointer-events: none;
   z-index: 10;
+  animation: pop 0.14s var(--ease) both;
+}
+
+.top-left [data-tip]:hover::after,
+.top-right [data-tip]:hover::after {
+  bottom: auto;
+  top: calc(100% + 12px);
 }
 
 .dock {
-  bottom: 18px;
+  bottom: 20px;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 6px;
-  gap: 2px;
+  translate: -50% 0;
+  padding: 7px;
+  gap: 3px;
+  border-radius: 20px;
+  animation-delay: 0.1s;
 }
 
 .corner-left {
-  bottom: 18px;
+  bottom: 20px;
   left: 14px;
+  animation-delay: 0.15s;
 }
 
 .corner-right {
-  bottom: 18px;
+  bottom: 20px;
   right: 14px;
+  animation-delay: 0.15s;
 }
 
 .zoom-level {
   min-width: 58px;
-  height: 36px;
+  height: 38px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  position: relative;
 }
 
 .zoom-level:hover {
   background: var(--surface-2);
 }
 
+/* ---- selection toolbar ---- */
 .inspector {
-  top: 74px;
-  left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   padding: 6px 8px;
   gap: 6px;
+  animation: pop 0.2s var(--ease) both;
+  transition:
+    left 0.06s linear,
+    top 0.06s linear;
 }
 
 .swatch {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1px solid rgba(20, 23, 43, 0.15);
+  border: 1px solid rgba(20, 23, 43, 0.18);
   padding: 0;
-  transition: transform 0.1s;
+  transition: transform 0.15s var(--ease);
 }
 
 .swatch:hover {
-  transform: scale(1.18);
+  transform: scale(1.25);
 }
 
-/* text editing overlay: always rendered so it can take focus immediately */
+/* ---- text editing overlay: always rendered so it can take focus immediately ---- */
 .editor {
   position: absolute;
   left: 0;
@@ -271,12 +337,13 @@
   pointer-events: none;
   resize: none;
   border: 2px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 8px;
   outline: none;
   font-family: inherit;
   line-height: 1.3;
   overflow: hidden;
   z-index: 3;
+  box-shadow: var(--ring);
 }
 
 .editor.visible {
@@ -284,31 +351,82 @@
   pointer-events: auto;
 }
 
+/* ---- empty board ---- */
 .hint {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   display: grid;
-  gap: 6px;
+  justify-items: center;
+  gap: 8px;
   text-align: center;
   color: var(--muted);
   pointer-events: none;
   z-index: 1;
+  animation: rise 0.7s var(--ease) 0.3s both;
 }
 
 .hint strong {
-  font-size: 18px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
 
+.hint-art {
+  position: relative;
+  width: 120px;
+  height: 84px;
+  margin-bottom: 10px;
+}
+
+.hint-art i {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+}
+
+.hint-art .a {
+  left: 6px;
+  top: 14px;
+  background: #fde68a;
+  transform: rotate(-9deg);
+  animation: bob 5s ease-in-out infinite;
+}
+
+.hint-art .b {
+  left: 34px;
+  top: 0;
+  background: #c4b5fd;
+  transform: rotate(5deg);
+  animation: bob 6s ease-in-out -2s infinite;
+}
+
+.hint-art .c {
+  left: 62px;
+  top: 22px;
+  background: #86efac;
+  transform: rotate(12deg);
+  animation: bob 5.5s ease-in-out -1s infinite;
+}
+
+@keyframes bob {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
 kbd {
-  padding: 1px 6px;
+  padding: 1px 7px;
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
-  border-radius: 5px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
   font-size: 12px;
+  font-family: inherit;
 }
 
 .overlay {
@@ -319,21 +437,23 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: rgba(244, 245, 250, 0.88);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(6px);
   color: var(--muted);
   font-weight: 500;
   z-index: 6;
 }
 
-/* share dialog */
+/* ---- share dialog ---- */
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 23, 43, 0.45);
-  backdrop-filter: blur(3px);
+  background: rgba(8, 10, 24, 0.55);
+  backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
   z-index: 20;
+  animation: pop 0.18s ease both;
 }
 
 .dialog {
@@ -341,24 +461,26 @@ kbd {
   max-height: calc(100vh - 64px);
   overflow: auto;
   background: var(--surface);
-  border-radius: 18px;
-  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 30px;
   box-shadow: var(--shadow-lg);
+  animation: pop 0.28s var(--ease) both;
 }
 
 .dialog h2 {
-  font-size: 20px;
+  font-size: 21px;
   letter-spacing: -0.02em;
 }
 
 .sub {
-  margin: 4px 0 20px;
+  margin: 4px 0 22px;
   color: var(--muted);
   font-size: 14px;
 }
 
 .dialog h3 {
-  margin: 26px 0 8px;
+  margin: 28px 0 8px;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;

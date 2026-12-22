@@ -31,6 +31,11 @@ describe('patchObjectSchema', () => {
     expect(patchObjectSchema.safeParse({}).success).toBe(false);
   });
 
+  it('accepts a rotation in degrees', () => {
+    expect(patchObjectSchema.parse({ rotation: 45 })).toEqual({ rotation: 45 });
+    expect(patchObjectSchema.safeParse({ rotation: Infinity }).success).toBe(false);
+  });
+
   it('refuses to change immutable fields', () => {
     expect(patchObjectSchema.safeParse({ id: 'other' }).success).toBe(false);
     expect(patchObjectSchema.safeParse({ type: 'rect' }).success).toBe(false);
