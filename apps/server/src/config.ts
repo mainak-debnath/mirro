@@ -12,6 +12,8 @@ const envSchema = z.object({
   /** Postgres connection string. When unset, an in-process database is used (dev/test only). */
   DATABASE_URL: z.string().optional(),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
+  /** Folder holding the built web app. Served when it exists; the API still works without it. */
+  WEB_DIST: z.string().default('../web/dist/web/browser'),
   /** Enables the /api/eval/* test hooks. Must stay off in normal deployments. */
   EVAL_MODE: z
     .enum(['true', 'false'])

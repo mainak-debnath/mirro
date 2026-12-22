@@ -1,3 +1,4 @@
+import path from 'node:path';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { RoomManager, type RoomManagerOptions } from './realtime/room-manager.js';
@@ -25,6 +26,7 @@ import { BoardObjectsService } from './services/board-objects.js';
 import { EvalSessionService } from './services/eval-session.js';
 import { evalRoutes } from './routes/eval.js';
 import { objectRoutes } from './routes/objects.js';
+import { webAppRoutes } from './routes/web-app.js';
 import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
@@ -87,6 +89,9 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
     const evalSessions = new EvalSessionService(users, workspaces, boards, tokens);
     app.register(evalRoutes(evalSessions), { prefix: '/api/eval' });
   }
+
+  // Registered last so its catch-all never shadows an API route.
+  app.register(webAppRoutes(path.resolve(config.WEB_DIST)));
 
   return app;
 }
