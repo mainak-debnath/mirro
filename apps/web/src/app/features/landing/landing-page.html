@@ -1,4 +1,6 @@
 <div class="landing">
+  <div class="grain" aria-hidden="true"></div>
+
   <header class="nav">
     <a class="brand" routerLink="/" aria-label="Mirro home">
       <span class="mark">
@@ -16,38 +18,66 @@
       Mirro
     </a>
     <nav class="links" aria-label="Sections">
-      <a href="#features">Features</a>
-      <a href="#ai">AI facilitator</a>
+      <a href="#how">How it works</a>
+      <a href="#live">Features</a>
+      <a href="#ai">AI</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/mainak-debnath/mirro" target="_blank" rel="noopener">GitHub</a>
     </nav>
     <div class="nav-actions">
+      <button
+        type="button"
+        class="theme"
+        (click)="themeService.toggle()"
+        [attr.aria-label]="themeService.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+      >
+        @if (themeService.theme() === 'dark') {
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"
+          />
+        </svg>
+        } @else {
+        <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" /></svg>
+        }
+      </button>
       <a class="pill quiet" routerLink="/login">Sign in</a>
-      <a class="pill light" routerLink="/register">Start free</a>
+      <a class="pill white" routerLink="/register">Start free</a>
     </div>
   </header>
 
   <!-- ===== hero ===== -->
-  <section class="hero">
-    <p class="eyebrow"><i></i>Realtime. Offline-ready. With an AI facilitator.</p>
+  <section class="hero" id="top">
+    <span class="app-icon" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 18V6l8 9 8-9v12" />
+      </svg>
+    </span>
     <h1>
-      <span class="sans">Ideas in sync.</span>
-      <em class="serif">Everyone on the same page.</em>
+      <span class="sans">Think together.</span>
+      <em class="serif">Even when you are apart.</em>
     </h1>
     <p class="lead">
-      Mirro is a collaborative whiteboard that stays calm when the team gets loud. Sticky notes,
-      shapes and diagrams on one infinite canvas, with an AI facilitator that tidies up after you.
+      Mirro is a free whiteboard that lives in your browser. Put sticky notes, shapes and diagrams
+      on one endless canvas, edit it with your whole team at the same time, and let an AI
+      facilitator sort out the mess.
     </p>
     <div class="cta">
-      <a class="pill amber big" routerLink="/register">Start a board</a>
-      <a class="pill ghost big" href="#features">See what is inside</a>
+      <a class="pill white big" routerLink="/register">Start a board, it is free</a>
+      <a class="pill ghost big" href="#how">See how it works</a>
     </div>
-    <p class="fine">Free to use. No install. Works in any modern browser.</p>
+    <p class="fine">No install <span>·</span> Works offline <span>·</span> Open source</p>
 
-    <!-- a tiny, living picture of the product -->
-    <div class="stage" aria-hidden="true">
-      <div class="window">
-        <div class="window-bar">
+    <div class="stage">
+      <div class="window" aria-hidden="true">
+        <div class="bar">
           <span class="dots"><i></i><i></i><i></i></span>
           <span class="doc">Sprint retro</span>
           <span class="who"
@@ -55,118 +85,213 @@
             ><b style="--c: #60a5fa">A</b></span
           >
         </div>
-        <div class="board">
-          <div class="frame f1">
-            <span>Went well</span>
-            <div class="note n1">Shipped the beta on time</div>
-            <div class="note n2">Great pairing sessions</div>
+        <div class="canvas">
+          <div class="frame">
+            <span class="label">Went well</span>
+            <div class="note yellow">Shipped the beta on time</div>
+            <div class="note pink">Great pairing sessions</div>
+            <div class="note blue">Clear goals this sprint</div>
           </div>
-          <div class="frame f2">
-            <span>To improve</span>
-            <div class="note n3">Deploys are slow</div>
-            <div class="note n4">Flaky checkout tests</div>
+          <div class="frame">
+            <span class="label">To improve</span>
+            <div class="note orange">Deploys are slow</div>
+            <div class="note yellow">Flaky checkout tests</div>
           </div>
-          <div class="shape s1">Plan</div>
-          <div class="shape s2">Build</div>
-          <div class="shape s3">Ship</div>
-          <span class="wire w1"></span>
-          <span class="wire w2"></span>
-          <span class="cursor c-maya"><i></i>Maya</span>
-          <span class="cursor c-leo"><i></i>Leo</span>
-          <div class="ai-toast">
-            <span>&#10022;</span> Grouped 7 notes into 3 themes <kbd>Ctrl+Z</kbd> to undo
+          <div class="frame">
+            <span class="label">Next steps</span>
+            <div class="note green">Cache the build</div>
+            <div class="note blue">Pair on the flaky tests</div>
+            <div class="note pink">Write the runbook</div>
+          </div>
+          <span class="cursor maya"><i></i>Maya</span>
+          <span class="cursor leo"><i></i>Leo</span>
+          <div class="tools"><b class="on"></b><b></b><b></b><b></b><b></b></div>
+          <div class="toast"><span>&#10022;</span> Grouped 7 notes into 3 themes</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== what it is and how it works ===== -->
+  <section class="how" id="how">
+    <p class="kicker">How it works</p>
+    <h2>A shared canvas, <em class="serif">in three steps.</em></h2>
+    <p class="sub">
+      Brainstorm a plan, run a retrospective or sketch a system, without sending files back and
+      forth. Everyone sees every change the moment it happens.
+    </p>
+    <ol class="steps">
+      @for (s of steps; track s.title; let i = $index) {
+      <li>
+        <span class="num">{{ i + 1 }}</span>
+        <h3>{{ s.title }}</h3>
+        <p>{{ s.text }}</p>
+      </li>
+      }
+    </ol>
+  </section>
+
+  <!-- ===== feature rows ===== -->
+  <section class="row" id="live">
+    <div class="copy">
+      <p class="kicker">Realtime</p>
+      <h2>Everyone on the board, at once.</h2>
+      <p>
+        See your teammates' cursors and names move across the canvas. Ten or more people can edit
+        the same board and nobody overwrites anybody, because Mirro merges every change instead of
+        replacing it.
+      </p>
+    </div>
+    <div class="art peri" aria-hidden="true">
+      <div class="pane live">
+        <div class="presence">
+          <b style="--c: #f472b6">M</b><b style="--c: #34d399">L</b><b style="--c: #60a5fa">A</b
+          ><b style="--c: #fbbf24">J</b>
+          <span>4 people here</span>
+        </div>
+        <div class="mini-notes">
+          <div class="note yellow">Launch checklist</div>
+          <div class="note pink">Pricing page copy</div>
+          <div class="note blue">Onboarding emails</div>
+          <div class="note green">Ask for feedback</div>
+        </div>
+        <span class="cursor maya"><i></i>Maya</span>
+        <span class="cursor leo"><i></i>Leo</span>
+        <span class="cursor alex"><i></i>Alex</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="row flip" id="ai">
+    <div class="copy">
+      <p class="kicker">AI facilitator</p>
+      <h2>Not a chat box. A teammate that moves things.</h2>
+      <p>
+        Select messy sticky notes and the facilitator sorts them into labelled themes. Describe a
+        process and it draws the diagram. Ask for a summary and it lists the action items. It works
+        in the background, and the result is an ordinary edit, so one Ctrl+Z takes it back for you
+        alone.
+      </p>
+    </div>
+    <div class="art peach" aria-hidden="true">
+      <div class="pane ai">
+        <div class="half">
+          <small>Before</small>
+          <div class="scatter">
+            <i class="yellow" style="left: 6%; top: 10%"></i>
+            <i class="pink" style="left: 42%; top: 4%"></i>
+            <i class="blue" style="left: 70%; top: 22%"></i>
+            <i class="green" style="left: 20%; top: 52%"></i>
+            <i class="orange" style="left: 56%; top: 58%"></i>
+            <i class="yellow" style="left: 80%; top: 64%"></i>
+          </div>
+        </div>
+        <span class="arrow">&#10022;</span>
+        <div class="half">
+          <small>After</small>
+          <div class="groups">
+            <div><em>Speed</em><i class="yellow"></i><i class="yellow"></i></div>
+            <div><em>People</em><i class="pink"></i><i class="blue"></i></div>
+            <div><em>Quality</em><i class="green"></i><i class="orange"></i></div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ===== quiet proof ===== -->
-  <section class="proof">
-    <div>
-      <b>Merge, never overwrite</b><span>Built on a CRDT, so simultaneous edits combine.</span>
-    </div>
-    <div><b>Tested at scale</b><span>Twelve live editors and boards of 2,000 objects.</span></div>
-    <div><b>Yours to undo</b><span>Undo only touches what you did, AI included.</span></div>
-    <div><b>Open source</b><span>Read how it works, line by line.</span></div>
-  </section>
-
-  <!-- ===== ticker ===== -->
-  <section class="ticker" aria-hidden="true">
-    <div class="track">
-      @for (round of [1, 2]; track round) { @for (item of ticker; track item) {
-      <span>{{ item }}</span><i>&#10022;</i>
-      } }
-    </div>
-  </section>
-
-  <!-- ===== features ===== -->
-  <section class="features" id="features">
-    <h2>
-      Everything a team needs to
-      <em class="serif">think out loud.</em>
-    </h2>
-    <div class="bento">
-      @for (f of features; track f.title) {
-      <article class="card" [class]="'card ' + f.tone" [style.--span]="f.span">
-        <span class="icon">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.9"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path [attr.d]="f.icon" />
-          </svg>
-        </span>
-        <h3>{{ f.title }}</h3>
-        <p>{{ f.text }}</p>
-      </article>
-      }
-    </div>
-  </section>
-
-  <!-- ===== AI ===== -->
-  <section class="ai" id="ai">
-    <div class="ai-copy">
-      <p class="eyebrow"><i></i>AI facilitator</p>
-      <h2>
-        Not a chat box.
-        <em class="serif">A teammate that moves things.</em>
-      </h2>
-      <p class="lead">
-        Ask for something and the facilitator works in the background while everyone keeps going.
-        What it produces lands on the canvas as a normal edit, so it syncs to everyone, and you can
-        undo it with one keystroke.
+  <section class="row">
+    <div class="copy">
+      <p class="kicker">Offline</p>
+      <h2>Lose the connection. Keep the thought.</h2>
+      <p>
+        Wi-Fi drops, trains go into tunnels. Mirro keeps saving to your device and sends everything
+        when you are back. If other people changed the board meanwhile, both sets of changes are
+        kept.
       </p>
     </div>
-    <ol class="steps">
-      <li>
-        <b>Group</b>
-        <span
-          >Select sticky notes and get them sorted into labelled themes, each in its own
-          frame.</span
-        >
-      </li>
-      <li>
-        <b>Diagram</b>
-        <span
-          >Describe a flow in a sentence and get connected shapes you can edit like any
-          others.</span
-        >
-      </li>
-      <li>
-        <b>Summarise</b>
-        <span>Turn a messy board into a short summary and a list of action items.</span>
-      </li>
-    </ol>
+    <div class="art mint" aria-hidden="true">
+      <div class="pane status">
+        <div class="line off">
+          <span class="dot"></span>Offline <small>changes are saved on this device</small>
+        </div>
+        <div class="items">
+          <div class="note yellow">Added while offline</div>
+          <div class="note pink">Moved a frame</div>
+          <div class="note blue">Edited a note</div>
+        </div>
+        <div class="line on">
+          <span class="dot"></span>Back online <small>12 changes merged</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row flip">
+    <div class="copy">
+      <p class="kicker">Access</p>
+      <h2>The right people, the right power.</h2>
+      <p>
+        Owners, editors, commenters and viewers. Roles are checked on the server, not just hidden in
+        the interface, and every board has share links for each role.
+      </p>
+    </div>
+    <div class="art butter" aria-hidden="true">
+      <div class="pane people">
+        <div class="person">
+          <b style="--c: #6366f1">Y</b><span>You</span><em class="r owner">Owner</em>
+        </div>
+        <div class="person">
+          <b style="--c: #f472b6">M</b><span>Maya</span><em class="r edit">Editor</em>
+        </div>
+        <div class="person">
+          <b style="--c: #34d399">L</b><span>Leo</span><em class="r comment">Commenter</em>
+        </div>
+        <div class="person">
+          <b style="--c: #fbbf24">A</b><span>Alex</span><em class="r view">Viewer</em>
+        </div>
+        <div class="link"><span>mirro.app/join/k9x2…</span><u>Copy link</u></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row">
+    <div class="copy">
+      <p class="kicker">Comments and history</p>
+      <h2>Talk on the canvas. Go back in time.</h2>
+      <p>
+        Comment on any object and mention a teammate, who gets a notification that opens right
+        there. Every board keeps its history, so you can save a version and restore it without
+        losing the way forward.
+      </p>
+    </div>
+    <div class="art rose" aria-hidden="true">
+      <div class="pane talk">
+        <div class="bubble">
+          <b>Maya</b>Can we cut this step? <span class="mention">&#64;Leo</span>
+        </div>
+        <div class="bubble mine"><b>Leo</b>Yes, moving it to the backlog.</div>
+        <div class="versions">
+          <div><i></i>Before AI <small>2 min ago</small></div>
+          <div><i></i>Retro draft <small>1 hour ago</small></div>
+          <div><i></i>Kick-off <small>yesterday</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== and the rest ===== -->
+  <section class="rest">
+    <h2>Everything you would <em class="serif">expect.</em></h2>
+    <ul class="chips">
+      @for (item of extras; track item) {
+      <li>{{ item }}</li>
+      }
+    </ul>
   </section>
 
   <!-- ===== FAQ ===== -->
   <section class="faq" id="faq">
-    <h2>Questions, <em class="serif">answered.</em></h2>
+    <h2>Good to <em class="serif">know.</em></h2>
     <div class="qa">
       @for (item of questions; track item.q) {
       <details>
@@ -180,11 +305,11 @@
   <!-- ===== closing ===== -->
   <section class="closing">
     <h2>
-      Your next idea deserves a
-      <em class="serif">bigger canvas.</em>
+      <span class="sans">Give your ideas</span>
+      <em class="serif">room to grow.</em>
     </h2>
-    <a class="pill amber big" routerLink="/register">Start a board</a>
-    <p class="fine">Already have one? <a routerLink="/login">Sign in</a></p>
+    <a class="pill white big" routerLink="/register">Start a board, it is free</a>
+    <p class="fine">Already have an account? <a routerLink="/login">Sign in</a></p>
   </section>
 
   <footer class="foot">
