@@ -53,7 +53,8 @@ def run_job(kind: str, data: dict, provider: Provider, report: Report, pause: Ca
             raise
         # The real model failed twice; the built-in one always answers, so the user still gets a result.
         log.warning("%s failed for a %s job: %s", provider.name, kind, problem)
-        report(60, f"{provider.name} did not help ({problem}); using the built-in facilitator")
+        # The server accepts at most 200 characters of progress text.
+        report(60, f"{provider.name} did not help ({problem}); using the built-in facilitator"[:200])
         result = _ask(MockProvider(), system, payload, check)
     pause()
     report(85, "Checking the answer")
