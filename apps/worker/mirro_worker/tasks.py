@@ -1,9 +1,11 @@
 import json
+import logging
 from collections.abc import Callable
 
 from . import prompts, validation
 from .providers import MockProvider, Provider, ProviderError
 
+log = logging.getLogger("mirro_worker")
 Report = Callable[[int, str], None]
 MAX_ATTEMPTS = 2
 
@@ -50,6 +52,7 @@ def run_job(kind: str, data: dict, provider: Provider, report: Report, pause: Ca
         if isinstance(provider, MockProvider):
             raise
         # The real model failed twice; the built-in one always answers, so the user still gets a result.
+        log.warning("%s failed for a %s job: %s", provider.name, kind, problem)
         report(60, f"{provider.name} did not help ({problem}); using the built-in facilitator")
         result = _ask(MockProvider(), system, payload, check)
     pause()
