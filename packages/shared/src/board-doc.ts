@@ -87,3 +87,36 @@ export function deleteObject(doc: Y.Doc, id: string, origin?: unknown): boolean 
   doc.transact(() => objects.delete(id), origin);
   return true;
 }
+
+/**
+ * Makes the document's objects match `target` exactly, as a single transaction.
+ * Used to restore an older version: objects that did not exist then are removed,
+ * missing ones come back, and changed fields are set back field by field.
+ *
+ * Because this is an ordinary edit (not a replacement of the whole document), it
+ * merges with whatever people are doing right now and is sent to every open canvas.
+ */
+export function replaceObjects(doc: Y.Doc, target: BoardObject[], origin?: unknown): void {
+  const objects = getObjectsMap(doc);
+  const wanted = new Map(target.map((o) => [o.id, o]));
+
+  doc.transact(() => {
+    for (const id of [...objects.keys()]) {
+      if (!wanted.has(id)) objects.delete(id);
+    }
+    for (const [id, object] of wanted) {
+      let map = objects.get(id);
+      if (!map) {
+        map = new Y.Map();
+        objects.set(id, map);
+      }
+      const fields = object as unknown as Record<string, unknown>;
+      for (const key of [...map.keys()]) {
+        if (key !== 'id' && fields[key] === undefined) map.delete(key);
+      }
+      for (const [key, value] of Object.entries(fields)) {
+        if (key !== 'id' && value !== undefined && map.get(key) !== value) map.set(key, value);
+      }
+    }
+  }, origin);
+}
