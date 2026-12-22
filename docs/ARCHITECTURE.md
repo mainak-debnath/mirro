@@ -2,6 +2,18 @@
 
 Mirro is a pnpm monorepo of three services and one shared package.
 
+```
+ Browser (Angular + canvas)
+   |  REST (auth, boards, comments, AI jobs)      websocket /ws/:boardId (Yjs)
+   v                                              v
+ Server (Fastify)  <---------------------------->  Room (one live Y.Doc per open board)
+   |        ^                                          |
+   |        | claim / progress / result (HTTP,         v
+   |        |  shared secret)                    board_updates + board_snapshots
+   v        |                                          (Postgres)
+ Postgres   AI worker (Python)
+```
+
 | Path              | What it is                                                          |
 | ----------------- | ------------------------------------------------------------------- |
 | `apps/server`     | Node + Fastify: auth, REST API, realtime sync (Yjs), persistence    |
@@ -95,3 +107,144 @@ seconds, so revoking access closes the socket.
 browsers use (`BoardObjectsService`), so a REST edit is saved, merged and pushed to every open
 canvas like any other change. `POST /api/eval/session` creates a board with one user per role;
 it only exists when `EVAL_MODE=true`.
+
+## The web client
+
+`apps/web` is an Angular app of standalone components using signals. The canvas is not made of
+DOM elements: one `<canvas>` is redrawn from data, which is what keeps a 2,000-object board
+smooth.
+
+| File (in `src/app/canvas`)   | Role                                                           |
+| ---------------------------- | -------------------------------------------------------------- |
+| `board-store.ts`             | Owns the Yjs document, the websocket, local storage and undo.  |
+| `canvas-controller.ts`       | Turns mouse, touch and keyboard input into edits on the store. |
+| `renderer.ts`                | Draws the visible objects. Knows nothing about Yjs.            |
+| `viewport.ts`, `geometry.ts` | Pan and zoom maths, hit testing, rotation.                     |
+| `theme.ts`                   | Light and dark colours for the canvas.                         |
+
+The store keeps a plain-object cache of the document and a sorted list of objects, and updates
+them from Yjs change events. The renderer only reads that cache and only draws what is on screen,
+so drawing cost follows what you can see, not the board size. Measured on a 2,000-object board:
+all objects in memory by about 0.9 s and drawn by about 1.2 s, with a draw pass of roughly 5 ms.
+
+### Offline and reconnecting
+
+`BoardStore` connects the same document to two places:
+
+- `y-indexeddb` saves every change in the browser, so reloading works with no network.
+- `y-websocket` syncs with the server and reconnects on its own. The browser's `online` event
+  triggers an immediate retry.
+
+Edits made offline are ordinary Yjs updates. On reconnect the two sides exchange what the other
+is missing (the sync protocol) and the CRDT merges them. The UI shows the state ("Live", or
+"Offline, changes are saved on this device").
+
+### Undo
+
+Each person has their own `Y.UndoManager`, tracking only edits whose origin is that browser.
+Ctrl+Z therefore undoes _your_ last action and never someone else's. `captureTimeout` is set
+huge and the canvas calls `stopCapturing()` at the start of each gesture, so one drag, one
+resize or one paste is exactly one undo step.
+
+## Version history
+
+`board_versions` stores whole-document snapshots, either saved by a person ("manual") or taken
+automatically ("auto", for example the "Before AI" point). Restoring (`BoardVersionService`) does
+**not** swap the document. It loads the old state into a scratch document, works out the
+difference and applies it to the live board as a normal CRDT edit, so open canvases update live
+and nothing is lost: the state before the restore is itself saved as a version.
+
+## Comments and mentions
+
+Comments live in Postgres, not in the CRDT (`comments` table, `CommentService`). Each is about
+one object (or the board as a whole) and can be resolved. `@Display Name` mentions are parsed on
+the server by `findMentions`: the longest matching member name wins and a name must end at a
+word boundary. A mention creates a `mention` notification, and anyone who already commented on the same object gets a `reply` notification (never two for the same comment). The client polls for
+comments (every 4 s while the panel is open) and for the notification bell (every 10 s).
+Polling was chosen over pushing through the websocket to keep the sync channel purely about the
+document; it is the first thing to change if comments need to feel instant.
+
+## The AI facilitator
+
+Three jobs: **cluster** selected sticky notes into themes, **diagram** from a sentence, and
+**summary** of the board. The design goal is that a slow, unreliable model call can never block
+or corrupt the board.
+
+```
+browser --POST /api/boards/:id/ai/jobs--> server   saves a "Before AI" version, inserts ai_jobs row
+worker  --POST /api/internal/ai/claim---> server   atomically takes one queued job
+worker  --progress / complete-----------> server   validates the result with zod
+browser --GET  .../ai/jobs/:jobId (poll)-> server  shows progress, then receives the result
+browser applies the result as ONE local edit
+```
+
+- **Queue.** `ai_jobs` is a table. A worker claims a job with `FOR UPDATE SKIP LOCKED`, so
+  several workers can run side by side without taking the same job. A job stuck in `running`
+  is picked up again after a timeout and fails for good after a few attempts. Only a few jobs
+  may be active per board.
+- **Trust.** The worker calls the server over HTTP with the `x-worker-secret` header and never
+  sees the database or the board. It receives plain text taken from the board and returns plain
+  JSON. The server checks that JSON against a schema (`packages/shared/src/ai.ts`) and, for
+  clustering, that every note id really exists, before it is stored.
+- **Providers.** `apps/worker/mirro_worker/providers.py` has `MockProvider` (rule-based, no
+  network, used when no key is set and in tests) and `OpenAICompatibleProvider`, which talks to
+  any OpenAI-style API through `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL`. A model reply that
+  fails validation is retried once, then the worker falls back to the mock so the user still gets
+  a sensible result.
+- **Applying the result.** The browser that asked for the job calls `applyAiResult`
+  (`canvas/ai-apply.ts`). It cuts the undo history, applies every new object in a single Yjs
+  transaction, and cuts it again. That makes it:
+  - **one sync message**, so everyone sees the result appear together;
+  - **one undo step**, so the asker's Ctrl+Z removes all of it;
+  - **an ordinary edit**, so it merges with whatever others were doing meanwhile.
+
+Undo is per person (see above), so the AI result is undoable by the person who requested it.
+Anyone else on the board can still reverse it from version history, because the server saved a
+"Before AI" version when the job was created.
+
+## Export and templates
+
+- **PNG** reuses the on-screen `Renderer` on an off-screen canvas, always with the light theme
+  and no grid, sized to the content plus padding.
+- **SVG** is written separately in `canvas/export.ts` (text is escaped and wrapped by hand).
+- **PDF** wraps the rendered image as a JPEG in a small hand-written PDF writer
+  (`canvas/pdf.ts`), which avoids shipping a PDF library.
+- **Templates** (`canvas/templates.ts`) are plain data: lists of frames, notes and shapes with
+  positions. Applying one is a single transaction, so one Ctrl+Z removes the whole template.
+
+## Testing
+
+| Layer             | Tool                 | What it covers                                                     |
+| ----------------- | -------------------- | ------------------------------------------------------------------ |
+| `packages/shared` | Vitest               | Schemas, permissions, the board document helpers                   |
+| `apps/server`     | Vitest + embedded DB | Routes, permissions, realtime rooms, compaction, 2,000-object load |
+| `apps/web`        | Vitest               | Geometry, rotation, export, PDF, templates, AI layout, route guard |
+| `apps/worker`     | unittest             | Heuristics, validation, providers, job runner                      |
+
+CI (`.github/workflows/ci.yml`) runs install, lint, format check, typecheck, build and every
+test on each pull request.
+
+## Deployment
+
+A single `Dockerfile` builds the web app, the server and installs the Python worker. `start.sh`
+runs the worker in a restart loop next to the server. The server also serves the built web app,
+so the product is one service on one URL. Render runs it from `render.yaml` against a hosted
+Postgres (Neon). Migrations run on start.
+
+Things worth knowing:
+
+- Render's free plan sleeps the service after about 15 minutes idle; the first request wakes it.
+- `EVAL_MODE=true` is set in `render.yaml` because the evaluation needs the `/api/eval/*` hooks.
+  Remove it for a real production deployment.
+- `WORKER_SECRET` defaults to `JWT_SECRET` in production, so a single secret is enough.
+- Static files are registered when the server starts, so restart it after rebuilding the web app.
+
+## Known limits and trade-offs
+
+- Text inside one object is last-writer-wins per field, not merged character by character.
+- Comments are not part of the CRDT, so they need a connection (they are not edited offline).
+- A single server process holds each open board in memory. Running several server instances would
+  need a shared pub/sub channel (for example Redis) so rooms on different instances see each
+  other's updates; the room layer is isolated in `realtime/` for that reason.
+- The AI result is applied by the requesting browser. If that tab closes before the job finishes,
+  the job completes but nothing is placed on the board.
