@@ -358,3 +358,9 @@
     display: none;
   }
 }
+
+.template-pick {
+  margin-top: 10px;
+  width: 100%;
+  font-size: 13px;
+}
