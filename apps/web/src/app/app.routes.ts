@@ -3,6 +3,12 @@ import { authGuard, guestGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/landing/landing-page').then((m) => m.LandingPage),
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     data: { mode: 'login' },
@@ -29,6 +35,5 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/boards/join-page').then((m) => m.JoinPage),
   },
-  { path: '', pathMatch: 'full', redirectTo: 'boards' },
   { path: '**', redirectTo: 'boards' },
 ];
