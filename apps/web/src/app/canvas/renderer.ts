@@ -3,20 +3,27 @@ import type { Presence } from './board-store';
 import {
   FRAME_HEADER,
   HANDLE_NAMES,
+  boundsOf,
+  canRotate,
+  center,
   connectorEndpoints,
-  handlePosition,
   intersects,
+  radiansOf,
   rectOf,
+  rotateKnobPosition,
+  rotatedHandlePosition,
   type Point,
   type Rect,
 } from './geometry';
-import { DEFAULT_SHAPE_COLOR, DEFAULT_STICKY_COLOR } from './palette';
+import { minimapMapping, minimapRect } from './minimap';
+import { DEFAULT_STICKY_COLOR } from './palette';
+import { readableInk, type CanvasTheme } from './theme';
 import type { Viewport } from './viewport';
 
-const FONT_FAMILY = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const ACCENT = '#5b5bf0';
-const INK = '#2b2f45';
+const FONT_FAMILY = '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const HANDLE_SIZE = 10;
+/** How quickly a remote cursor glides to its latest position (0..1 per frame). */
+const CURSOR_EASING = 0.32;
 
 /** Everything the renderer needs to draw one frame; owned and updated by the controller. */
 export interface Scene {
@@ -25,6 +32,7 @@ export interface Scene {
   selection: ReadonlySet<string>;
   /** Object whose text is being edited in the overlay textarea (drawn without its own text). */
   editingId: string | null;
+  hoverId: string | null;
   marquee: Rect | null;
   /** A shape being drawn by dragging with a creation tool. */
   draftShape: { type: BoardObject['type']; rect: Rect } | null;
@@ -33,6 +41,8 @@ export interface Scene {
   connectTarget: string | null;
   presence: readonly Presence[];
   showHandles: boolean;
+  showMinimap: boolean;
+  theme: CanvasTheme;
 }
 
 /**
@@ -43,18 +53,22 @@ export interface Scene {
 export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly wrapCache = new Map<string, string[]>();
+  private readonly cursorPositions = new Map<number, Point>();
+  private theme!: CanvasTheme;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  render(scene: Scene, view: Viewport, width: number, height: number): void {
+  /** Draws one frame. Returns true while something is still animating (cursors gliding). */
+  render(scene: Scene, view: Viewport, width: number, height: number): boolean {
     const { ctx } = this;
     const dpr = window.devicePixelRatio || 1;
+    this.theme = scene.theme;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#f4f5fa';
+    ctx.fillStyle = this.theme.background;
     ctx.fillRect(0, 0, width, height);
     this.drawGrid(view, width, height);
 
@@ -80,7 +94,7 @@ export class Renderer {
     const showText = view.scale >= 0.3;
     for (const object of scene.objects) {
       if (object.type === 'connector') continue;
-      if (!intersects(rectOf(object), viewRect)) continue;
+      if (!intersects(boundsOf(object), viewRect)) continue;
       this.drawObject(object, showText && object.id !== scene.editingId);
     }
     for (const object of scene.objects) {
@@ -88,13 +102,17 @@ export class Renderer {
       this.drawConnector(object, scene, view.scale);
     }
 
+    this.drawHover(scene, view.scale);
     this.drawSelection(scene, view.scale);
     this.drawDrafts(scene, view.scale);
 
     // Back to screen space for things that must stay a constant size.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (scene.marquee) this.drawMarquee(scene.marquee, view);
-    this.drawCursors(scene.presence, view);
+    if (scene.showMinimap && scene.objects.length > 0) {
+      this.drawMinimap(scene, view, visible, width, height);
+    }
+    return this.drawCursors(scene.presence, view);
   }
 
   // ---- background ----------------------------------------------------------
@@ -106,7 +124,7 @@ export class Renderer {
     while (spacing < 16) spacing *= 2;
     const offsetX = -((view.x * view.scale) % spacing);
     const offsetY = -((view.y * view.scale) % spacing);
-    ctx.fillStyle = '#d3d7e6';
+    ctx.fillStyle = this.theme.dot;
     for (let x = offsetX; x < width; x += spacing) {
       for (let y = offsetY; y < height; y += spacing) ctx.fillRect(x, y, 1.5, 1.5);
     }
@@ -114,70 +132,97 @@ export class Renderer {
 
   // ---- objects -------------------------------------------------------------
 
-  private drawObject(object: BoardObject, showText: boolean): void {
+  /** Runs `draw` with the canvas turned around the object's centre. */
+  private withRotation(object: BoardObject, draw: () => void): void {
+    if (!object.rotation) return draw();
     const { ctx } = this;
+    const c = center(rectOf(object));
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(radiansOf(object));
+    ctx.translate(-c.x, -c.y);
+    draw();
+    ctx.restore();
+  }
+
+  private drawObject(object: BoardObject, showText: boolean): void {
+    this.withRotation(object, () => this.drawShape(object, showText));
+  }
+
+  private drawShape(object: BoardObject, showText: boolean): void {
+    const { ctx, theme } = this;
     const { x, y, w, h } = object;
 
     switch (object.type) {
       case 'sticky': {
+        const fill = object.color ?? DEFAULT_STICKY_COLOR;
         ctx.save();
-        ctx.shadowColor = 'rgba(20, 23, 43, 0.18)';
-        ctx.shadowBlur = 14;
-        ctx.shadowOffsetY = 5;
-        ctx.fillStyle = object.color ?? DEFAULT_STICKY_COLOR;
+        ctx.shadowColor = theme.shadow;
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 6;
+        ctx.fillStyle = fill;
         this.roundRect(x, y, w, h, 8);
         ctx.fill();
         ctx.restore();
-        if (showText) this.drawText(object, 17, 14, 'left', INK);
+        // A soft sheen so notes feel like paper, not flat boxes.
+        const sheen = ctx.createLinearGradient(x, y, x, y + h);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
+        sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
+        sheen.addColorStop(1, 'rgba(0,0,0,0.05)');
+        ctx.fillStyle = sheen;
+        this.roundRect(x, y, w, h, 8);
+        ctx.fill();
+        if (showText) this.drawText(object, 17, 14, 'left', readableInk(fill));
         break;
       }
       case 'rect': {
+        const fill = object.color ?? theme.shapeFill;
         ctx.save();
-        ctx.shadowColor = 'rgba(20, 23, 43, 0.1)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
-        ctx.fillStyle = object.color ?? DEFAULT_SHAPE_COLOR;
+        ctx.shadowColor = theme.shadowSoft;
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = fill;
         this.roundRect(x, y, w, h, 10);
         ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = '#4b5170';
+        ctx.strokeStyle = theme.stroke;
         ctx.lineWidth = 1.75;
         ctx.stroke();
-        if (showText) this.drawText(object, 16, 10, 'center', INK);
+        if (showText) this.drawText(object, 16, 10, 'center', readableInk(fill));
         break;
       }
       case 'ellipse': {
+        const fill = object.color ?? theme.shapeFill;
         ctx.save();
-        ctx.shadowColor = 'rgba(20, 23, 43, 0.1)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
-        ctx.fillStyle = object.color ?? DEFAULT_SHAPE_COLOR;
+        ctx.shadowColor = theme.shadowSoft;
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = fill;
         ctx.beginPath();
         ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = '#4b5170';
+        ctx.strokeStyle = theme.stroke;
         ctx.lineWidth = 1.75;
         ctx.stroke();
-        if (showText) this.drawText(object, 16, w * 0.15, 'center', INK);
+        if (showText) this.drawText(object, 16, w * 0.15, 'center', readableInk(fill));
         break;
       }
       case 'text': {
-        if (showText) this.drawText(object, 20, 4, 'left', INK);
+        if (showText) this.drawText(object, 20, 4, 'left', theme.canvasText);
         break;
       }
       case 'frame': {
-        ctx.fillStyle = 'rgba(91, 91, 240, 0.045)';
+        ctx.fillStyle = theme.frameTint;
         this.roundRect(x, y, w, h, 12);
         ctx.fill();
-        // Title bar
         ctx.save();
         this.roundRect(x, y, w, h, 12);
         ctx.clip();
-        ctx.fillStyle = 'rgba(91, 91, 240, 0.12)';
+        ctx.fillStyle = theme.frameHeader;
         ctx.fillRect(x, y, w, FRAME_HEADER);
         ctx.restore();
-        ctx.strokeStyle = 'rgba(91, 91, 240, 0.55)';
+        ctx.strokeStyle = theme.frameBorder;
         ctx.lineWidth = 1.5;
         this.roundRect(x, y, w, h, 12);
         ctx.stroke();
@@ -185,12 +230,14 @@ export class Renderer {
           ctx.font = `600 14px ${FONT_FAMILY}`;
           ctx.textBaseline = 'middle';
           ctx.textAlign = 'left';
-          ctx.fillStyle = object.text ? '#3f3fc4' : 'rgba(63, 63, 196, 0.5)';
+          ctx.globalAlpha = object.text ? 1 : 0.55;
+          ctx.fillStyle = theme.frameLabel;
           ctx.fillText(
             this.truncate(object.text || 'Untitled frame', w - 24),
             x + 12,
             y + FRAME_HEADER / 2 + 1,
           );
+          ctx.globalAlpha = 1;
         }
         break;
       }
@@ -268,11 +315,11 @@ export class Renderer {
   }
 
   private drawConnector(object: BoardObject, scene: Scene, scale: number): void {
-    const { ctx } = this;
+    const { ctx, theme } = this;
     const { a, b } = connectorEndpoints(object, scene.lookup);
     const selected = scene.selection.has(object.id);
 
-    ctx.strokeStyle = selected ? ACCENT : '#4b5170';
+    ctx.strokeStyle = selected ? theme.accent : theme.stroke;
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = (selected ? 3 : 2) / Math.min(1, scale + 0.5);
     ctx.lineCap = 'round';
@@ -294,14 +341,15 @@ export class Renderer {
 
   // ---- overlays ------------------------------------------------------------
 
-  private drawSelection(scene: Scene, scale: number): void {
-    const { ctx } = this;
-    ctx.strokeStyle = ACCENT;
-    ctx.lineWidth = 2 / scale;
-
-    for (const id of scene.selection) {
-      const object = scene.lookup(id);
-      if (!object || object.type === 'connector') continue;
+  private drawHover(scene: Scene, scale: number): void {
+    const { ctx, theme } = this;
+    const object = scene.hoverId ? scene.lookup(scene.hoverId) : undefined;
+    if (!object || object.type === 'connector' || scene.selection.has(object.id)) return;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 1.5 / scale;
+    this.withRotation(object, () => {
       this.roundRect(
         object.x - 3 / scale,
         object.y - 3 / scale,
@@ -310,20 +358,41 @@ export class Renderer {
         10,
       );
       ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  private drawSelection(scene: Scene, scale: number): void {
+    const { ctx, theme } = this;
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2 / scale;
+
+    for (const id of scene.selection) {
+      const object = scene.lookup(id);
+      if (!object || object.type === 'connector') continue;
+      this.withRotation(object, () => {
+        this.roundRect(
+          object.x - 3 / scale,
+          object.y - 3 / scale,
+          object.w + 6 / scale,
+          object.h + 6 / scale,
+          10,
+        );
+        ctx.stroke();
+      });
     }
 
     if (scene.showHandles && scene.selection.size === 1) {
       const object = scene.lookup([...scene.selection][0]!);
-      if (object && object.type !== 'connector') {
-        const radius = HANDLE_SIZE / 2 / scale;
-        ctx.fillStyle = '#fff';
+      if (object && object.type === 'connector') {
+        const { a, b } = connectorEndpoints(object, scene.lookup);
+        this.drawKnob(a, scale);
+        this.drawKnob(b, scale);
+      } else if (object) {
         for (const handle of HANDLE_NAMES) {
-          const p = handlePosition(rectOf(object), handle);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          this.drawKnob(rotatedHandlePosition(object, handle), scale);
         }
+        if (canRotate(object)) this.drawRotateKnob(object, scale);
       }
     }
 
@@ -332,20 +401,85 @@ export class Renderer {
       if (target) {
         ctx.save();
         ctx.setLineDash([6 / scale, 4 / scale]);
-        ctx.strokeRect(
-          target.x - 4 / scale,
-          target.y - 4 / scale,
-          target.w + 8 / scale,
-          target.h + 8 / scale,
-        );
+        this.withRotation(target, () => {
+          this.roundRect(
+            target.x - 5 / scale,
+            target.y - 5 / scale,
+            target.w + 10 / scale,
+            target.h + 10 / scale,
+            12,
+          );
+          ctx.stroke();
+        });
         ctx.restore();
       }
     }
   }
 
+  private drawKnob(p: Point, scale: number): void {
+    const { ctx, theme } = this;
+    ctx.fillStyle = theme.handleFill;
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2 / scale;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, HANDLE_SIZE / 2 / scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  /** The round handle above an object that turns it, joined to the top edge by a thin stem. */
+  private drawRotateKnob(object: BoardObject, scale: number): void {
+    const { ctx, theme } = this;
+    const knob = rotateKnobPosition(object, scale);
+    const topMiddle = this.pointOnTopEdge(object);
+
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 1.5 / scale;
+    ctx.beginPath();
+    ctx.moveTo(topMiddle.x, topMiddle.y);
+    ctx.lineTo(knob.x, knob.y);
+    ctx.stroke();
+
+    const radius = 8 / scale;
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    ctx.arc(knob.x, knob.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // A small circular arrow inside the knob.
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = 1.5 / scale;
+    ctx.beginPath();
+    ctx.arc(knob.x, knob.y, radius * 0.5, -Math.PI * 0.8, Math.PI * 0.55);
+    ctx.stroke();
+    const tip = {
+      x: knob.x + radius * 0.5 * Math.cos(Math.PI * 0.55),
+      y: knob.y + radius * 0.5 * Math.sin(Math.PI * 0.55),
+    };
+    ctx.beginPath();
+    ctx.moveTo(tip.x - 2.6 / scale, tip.y - 1.2 / scale);
+    ctx.lineTo(tip.x + 1.6 / scale, tip.y - 2.2 / scale);
+    ctx.lineTo(tip.x + 0.4 / scale, tip.y + 2.4 / scale);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  private pointOnTopEdge(object: BoardObject): Point {
+    const c = center(rectOf(object));
+    const angle = radiansOf(object);
+    const top = { x: c.x, y: object.y };
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return {
+      x: c.x + (top.x - c.x) * cos - (top.y - c.y) * sin,
+      y: c.y + (top.x - c.x) * sin + (top.y - c.y) * cos,
+    };
+  }
+
   private drawDrafts(scene: Scene, scale: number): void {
-    const { ctx } = this;
-    ctx.strokeStyle = ACCENT;
+    const { ctx, theme } = this;
+    ctx.strokeStyle = theme.accent;
     ctx.lineWidth = 2 / scale;
     ctx.setLineDash([6 / scale, 4 / scale]);
 
@@ -364,7 +498,8 @@ export class Renderer {
         );
         ctx.stroke();
       } else {
-        ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+        this.roundRect(rect.x, rect.y, rect.w, rect.h, 8);
+        ctx.stroke();
       }
     }
     if (scene.draftConnector) {
@@ -377,24 +512,112 @@ export class Renderer {
   }
 
   private drawMarquee(marquee: Rect, view: Viewport): void {
-    const { ctx } = this;
+    const { ctx, theme } = this;
     const topLeft = view.toScreen({ x: marquee.x, y: marquee.y });
     const w = marquee.w * view.scale;
     const h = marquee.h * view.scale;
-    ctx.fillStyle = 'rgba(91, 91, 240, 0.08)';
-    ctx.strokeStyle = ACCENT;
+    ctx.fillStyle = theme.name === 'dark' ? 'rgba(139,124,255,0.12)' : 'rgba(91,91,240,0.08)';
+    ctx.strokeStyle = theme.accent;
     ctx.lineWidth = 1;
     ctx.fillRect(topLeft.x, topLeft.y, w, h);
     ctx.strokeRect(topLeft.x, topLeft.y, w, h);
   }
 
-  private drawCursors(presence: readonly Presence[], view: Viewport): void {
-    const { ctx } = this;
-    for (const { user, cursor } of presence) {
-      if (!cursor) continue;
-      const p = view.toScreen(cursor);
+  // ---- minimap -------------------------------------------------------------
 
+  private drawMinimap(
+    scene: Scene,
+    view: Viewport,
+    visible: Rect,
+    width: number,
+    height: number,
+  ): void {
+    const { ctx, theme } = this;
+    const panel = minimapRect(width, height);
+    const mapping = minimapMapping(
+      scene.objects.filter((o) => o.type !== 'connector').map(boundsOf),
+      visible,
+      panel,
+    );
+
+    ctx.save();
+    ctx.shadowColor = theme.shadowSoft;
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = theme.panel;
+    this.roundRect(panel.x, panel.y, panel.w, panel.h, 14);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = theme.panelBorder;
+    ctx.lineWidth = 1;
+    this.roundRect(panel.x, panel.y, panel.w, panel.h, 14);
+    ctx.stroke();
+
+    ctx.save();
+    this.roundRect(panel.x, panel.y, panel.w, panel.h, 14);
+    ctx.clip();
+    for (const object of scene.objects) {
+      if (object.type === 'connector') continue;
+      const a = mapping.toMini({ x: object.x, y: object.y });
+      const w = Math.max(2, object.w * mapping.scale);
+      const h = Math.max(2, object.h * mapping.scale);
+      if (object.type === 'frame') {
+        ctx.strokeStyle = theme.frameBorder;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(a.x, a.y, w, h);
+      } else {
+        ctx.fillStyle =
+          object.color ?? (object.type === 'sticky' ? DEFAULT_STICKY_COLOR : theme.stroke);
+        ctx.globalAlpha = 0.9;
+        ctx.fillRect(a.x, a.y, w, h);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const viewTopLeft = mapping.toMini({ x: visible.x, y: visible.y });
+    const vw = visible.w * mapping.scale;
+    const vh = visible.h * mapping.scale;
+    ctx.fillStyle = theme.name === 'dark' ? 'rgba(139,124,255,0.16)' : 'rgba(91,91,240,0.1)';
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(viewTopLeft.x, viewTopLeft.y, vw, vh);
+    ctx.strokeRect(viewTopLeft.x, viewTopLeft.y, vw, vh);
+    ctx.restore();
+    void view;
+  }
+
+  // ---- collaborators -------------------------------------------------------
+
+  /** Returns true while any cursor is still gliding towards its target. */
+  private drawCursors(presence: readonly Presence[], view: Viewport): boolean {
+    const { ctx } = this;
+    let animating = false;
+    const live = new Set<number>();
+
+    for (const { clientId, user, cursor } of presence) {
+      if (!cursor) continue;
+      live.add(clientId);
+
+      const shown = this.cursorPositions.get(clientId) ?? cursor;
+      const next = {
+        x: shown.x + (cursor.x - shown.x) * CURSOR_EASING,
+        y: shown.y + (cursor.y - shown.y) * CURSOR_EASING,
+      };
+      if (Math.hypot(cursor.x - next.x, cursor.y - next.y) > 0.4) animating = true;
+      else {
+        next.x = cursor.x;
+        next.y = cursor.y;
+      }
+      this.cursorPositions.set(clientId, next);
+
+      const p = view.toScreen(next);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.25)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
       ctx.fillStyle = user.color;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.x + 4, p.y + 16);
@@ -402,17 +625,23 @@ export class Renderer {
       ctx.lineTo(p.x + 15, p.y + 11);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
 
       ctx.font = `600 12px ${FONT_FAMILY}`;
-      const width = ctx.measureText(user.name).width + 12;
+      const width = ctx.measureText(user.name).width + 14;
       ctx.fillStyle = user.color;
-      this.roundRectScreen(p.x + 12, p.y + 16, width, 20, 10);
+      this.roundRect(p.x + 12, p.y + 16, width, 22, 11);
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(user.name, p.x + 18, p.y + 26);
+      ctx.fillText(user.name, p.x + 19, p.y + 27.5);
     }
+
+    for (const id of this.cursorPositions.keys())
+      if (!live.has(id)) this.cursorPositions.delete(id);
+    return animating;
   }
 
   // ---- helpers -------------------------------------------------------------
@@ -420,9 +649,5 @@ export class Renderer {
   private roundRect(x: number, y: number, w: number, h: number, r: number): void {
     this.ctx.beginPath();
     this.ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
-  }
-
-  private roundRectScreen(x: number, y: number, w: number, h: number, r: number): void {
-    this.roundRect(x, y, w, h, r);
   }
 }
