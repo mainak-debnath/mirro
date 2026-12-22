@@ -53,6 +53,12 @@ class RunJobTests(unittest.TestCase):
         result = run_job("diagram", {"prompt": "a -> b"}, model, lambda p, m: None)
         self.assertEqual(len(result["nodes"]), 2)
 
+    def test_progress_text_stays_within_the_servers_limit(self):
+        reports = []
+        model = Scripted(ProviderError("x" * 500), ProviderError("x" * 500))
+        run_job("cluster", NOTES, model, lambda progress, message: reports.append(message))
+        self.assertTrue(all(len(message) <= 200 for message in reports))
+
     def test_unknown_job_kind(self):
         with self.assertRaises(ValueError):
             run_job("dance", {}, MockProvider(), lambda p, m: None)
