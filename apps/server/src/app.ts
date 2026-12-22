@@ -30,6 +30,9 @@ import { webAppRoutes } from './routes/web-app.js';
 import { BoardVersionService } from './services/board-versions.js';
 import { BoardVersionsRepository } from './repositories/board-versions.js';
 import { versionRoutes } from './routes/versions.js';
+import { CommentsRepository } from './repositories/comments.js';
+import { commentRoutes, notificationRoutes } from './routes/comments.js';
+import { CommentService } from './services/comments.js';
 import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
@@ -92,6 +95,12 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
 
   const versionService = new BoardVersionService(new BoardVersionsRepository(db), rooms, access);
   app.register(versionRoutes({ versionService, authenticate }), { prefix: '/api/boards' });
+
+  const commentService = new CommentService(new CommentsRepository(db), boards, access);
+  app.register(commentRoutes({ commentService, authenticate }), { prefix: '/api/boards' });
+  app.register(notificationRoutes({ commentService, authenticate }), {
+    prefix: '/api/notifications',
+  });
 
   const objectsService = new BoardObjectsService(rooms, access);
   app.register(objectRoutes({ objectsService, authenticate }), { prefix: '/api/boards' });

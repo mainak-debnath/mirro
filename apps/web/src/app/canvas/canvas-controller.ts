@@ -289,6 +289,18 @@ export class CanvasController {
     this.invalidate();
   }
 
+  /** Selects one object and moves the view so it is in the middle of the screen. */
+  focusObject(id: string): void {
+    const object = this.store.get(id);
+    if (!object) return;
+    this.selection.clear();
+    this.selection.add(id);
+    this.view.x = object.x + object.w / 2 - this.width / 2 / this.view.scale;
+    this.view.y = object.y + object.h / 2 - this.height / 2 / this.view.scale;
+    this.events.stateChanged();
+    this.invalidate();
+  }
+
   selectAll(): void {
     this.selection.clear();
     this.store.objects().forEach((o) => this.selection.add(o.id));
