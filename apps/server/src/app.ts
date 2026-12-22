@@ -33,6 +33,9 @@ import { versionRoutes } from './routes/versions.js';
 import { CommentsRepository } from './repositories/comments.js';
 import { commentRoutes, notificationRoutes } from './routes/comments.js';
 import { CommentService } from './services/comments.js';
+import { AiJobsRepository } from './repositories/ai-jobs.js';
+import { aiRoutes, aiWorkerRoutes } from './routes/ai.js';
+import { AiService } from './services/ai.js';
 import { WorkspaceService } from './services/workspaces.js';
 
 export interface AppDeps {
@@ -100,6 +103,12 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   app.register(commentRoutes({ commentService, authenticate }), { prefix: '/api/boards' });
   app.register(notificationRoutes({ commentService, authenticate }), {
     prefix: '/api/notifications',
+  });
+
+  const aiService = new AiService(new AiJobsRepository(db), rooms, access, versionService);
+  app.register(aiRoutes({ aiService, authenticate }), { prefix: '/api/boards' });
+  app.register(aiWorkerRoutes({ aiService, workerSecret: config.WORKER_SECRET }), {
+    prefix: '/api/internal/ai',
   });
 
   const objectsService = new BoardObjectsService(rooms, access);
