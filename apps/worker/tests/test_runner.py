@@ -44,8 +44,21 @@ class ConfigTests(unittest.TestCase):
     def test_defaults_and_overrides(self):
         config = Config.from_env({"MIRRO_API_URL": "http://x:1/", "OPENROUTER_API_KEY": "k"})
         self.assertEqual(config.api_url, "http://x:1")
-        self.assertEqual(config.openrouter_key, "k")
-        self.assertIsNone(Config.from_env({}).openrouter_key)
+        self.assertEqual(config.llm_key, "k")
+        self.assertEqual(config.llm_base_url, "https://openrouter.ai/api/v1")
+        self.assertIsNone(Config.from_env({}).llm_key)
+
+    def test_any_openai_compatible_service_can_be_configured(self):
+        config = Config.from_env(
+            {
+                "LLM_API_KEY": "g",
+                "LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai/",
+                "LLM_MODEL": "gemini-2.0-flash",
+            }
+        )
+        self.assertEqual(config.llm_key, "g")
+        self.assertEqual(config.llm_base_url, "https://generativelanguage.googleapis.com/v1beta/openai")
+        self.assertEqual(config.llm_model, "gemini-2.0-flash")
 
 
 if __name__ == "__main__":

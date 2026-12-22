@@ -14,7 +14,8 @@ claim job  ->  build prompt  ->  model  ->  parse JSON  ->  validate  ->  post r
 - **No API key:** a built-in deterministic "mock" model answers using simple text
   heuristics (shared keywords, arrows in a description, action verbs). It makes the whole
   feature work offline and in tests.
-- **With `OPENROUTER_API_KEY`:** requests go to [OpenRouter](https://openrouter.ai).
+- **With `LLM_API_KEY`:** requests go to any OpenAI-compatible service: OpenRouter (the
+  default), Google Gemini, Groq and others. (`OPENROUTER_API_KEY` still works.)
   The answer is checked against the expected shape; a bad answer is retried once with the
   error spelled out, and if it still fails the worker falls back to the mock model so the
   user still gets a result.
