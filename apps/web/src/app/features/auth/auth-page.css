@@ -143,7 +143,7 @@
   text-align: center;
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35);
   opacity: 0.9;
-  animation: drift 9s ease-in-out infinite;
+  animation: drift 6s ease-in-out infinite;
 }
 
 .note.a {
@@ -158,7 +158,8 @@
   top: 30%;
   background: #f9a8d4;
   rotate: 6deg;
-  animation-delay: -3s;
+  animation-delay: -2s;
+  animation-duration: 7s;
 }
 
 .note.c {
@@ -166,20 +167,24 @@
   bottom: 12%;
   background: #93c5fd;
   rotate: 4deg;
-  animation-delay: -6s;
+  animation-delay: -4s;
+  animation-duration: 8s;
 }
 
 .cursor {
   position: absolute;
+  right: -22px;
+  bottom: -20px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 6px;
+  padding: 3px 11px 3px 7px;
   border-radius: 999px;
   color: #fff;
   font-size: 12px;
   font-weight: 650;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  animation: wander 5s ease-in-out infinite;
 }
 
 .cursor i {
@@ -192,17 +197,12 @@
 }
 
 .cursor.maya {
-  left: 19%;
-  top: 40%;
   background: #ec4899;
-  animation: drift 7s ease-in-out infinite;
 }
 
 .cursor.leo {
-  right: 16%;
-  top: 56%;
   background: #14b8a6;
-  animation: drift 8s ease-in-out -2s infinite;
+  animation-delay: -2.5s;
 }
 
 .panel {
@@ -307,12 +307,36 @@ h1 em {
 }
 
 @keyframes drift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
   50% {
-    transform: translateY(-12px);
+    translate: 18px -26px;
   }
 }
 
-@media (max-width: 860px) {
+@keyframes wander {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  35% {
+    translate: -30px 14px;
+  }
+  70% {
+    translate: 12px -10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .cursor {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
   .note {
     display: none;
   }
