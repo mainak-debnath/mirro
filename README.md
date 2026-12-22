@@ -45,3 +45,27 @@ On Windows PowerShell, if scripts are blocked, run
 `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once.
 
 More documentation will live in `docs/` as the system takes shape.
+
+## Deployment
+
+The server also serves the built web app, so the whole product runs as one service on one URL.
+
+```bash
+pnpm install
+pnpm build
+cd apps/server && node dist/index.js
+```
+
+Configuration is by environment variable:
+
+| Variable       | Purpose                                                                   |
+| -------------- | ------------------------------------------------------------------------- |
+| `NODE_ENV`     | Set to `production`.                                                      |
+| `JWT_SECRET`   | Signing secret for sessions (16+ characters). Required in production.     |
+| `DATABASE_URL` | Postgres connection string. Without it a local embedded database is used. |
+| `EVAL_MODE`    | `true` enables the `/api/eval/*` test hooks. Leave off for real use.      |
+| `PORT`         | Port to listen on (default 4000).                                         |
+| `WEB_DIST`     | Folder of the built web app (default `../web/dist/web/browser`).          |
+
+A `Dockerfile` builds one image that runs everything, and `render.yaml` describes a
+[Render](https://render.com) service for it. Database migrations run automatically on start.

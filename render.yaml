@@ -1,0 +1,17 @@
+# Render blueprint: one web service built from the Dockerfile.
+# DATABASE_URL is a secret and is entered in the Render dashboard.
+services:
+  - type: web
+    name: mirro
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EVAL_MODE
+        value: 'true'
+      - key: DATABASE_URL
+        sync: false
