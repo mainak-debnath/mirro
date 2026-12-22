@@ -2,23 +2,30 @@ import type { BoardObject, ObjectType } from '@mirro/shared';
 import type { BoardStore } from './board-store';
 import {
   FRAME_HEADER,
-  HANDLE_NAMES,
+  boundsOf,
+  canRotate,
   center,
   connectorEndpoints,
   containsPoint,
   distanceToSegment,
-  handlePosition,
   intersects,
   rectFromPoints,
   rectOf,
-  resizeRect,
+  resizeRotated,
+  rotateKnobPosition,
+  rotatedHandlePosition,
+  rotationToward,
+  toLocal,
   unionRect,
+  HANDLE_NAMES,
   type HandleName,
   type Point,
   type Rect,
 } from './geometry';
+import { minimapMapping, minimapRect, type MinimapMapping } from './minimap';
 import { DEFAULT_SHAPE_COLOR, DEFAULT_STICKY_COLOR } from './palette';
 import { Renderer, type Scene } from './renderer';
+import { themeByName, type CanvasTheme } from './theme';
 import { Viewport } from './viewport';
 
 export type Tool =
@@ -31,18 +38,24 @@ export interface ControllerEvents {
   framePainted(): void;
 }
 
+type Original = Rect & { x2?: number; y2?: number };
+
 type Gesture =
   | { kind: 'pan'; last: Point }
-  | {
-      kind: 'move';
-      start: Point;
-      originals: Map<string, Rect & { x2?: number; y2?: number }>;
-      moved: boolean;
-    }
-  | { kind: 'resize'; id: string; handle: HandleName; original: Rect }
+  | { kind: 'move'; start: Point; originals: Map<string, Original>; moved: boolean }
+  | { kind: 'resize'; id: string; handle: HandleName; original: Rect; rotation: number }
+  | { kind: 'rotate'; id: string }
+  | { kind: 'endpoint'; id: string; end: 'a' | 'b' }
+  | { kind: 'minimap'; mapping: MinimapMapping }
   | { kind: 'marquee'; start: Point; base: Set<string> }
   | { kind: 'draw'; type: ObjectType; start: Point }
   | { kind: 'connect'; fromId: string | null; start: Point };
+
+/** Something draggable on the selected object. */
+type HandleHit =
+  | { kind: 'rotate' }
+  | { kind: 'resize'; handle: HandleName }
+  | { kind: 'endpoint'; end: 'a' | 'b' };
 
 const DEFAULT_SIZES: Partial<Record<ObjectType, { w: number; h: number }>> = {
   sticky: { w: 170, h: 170 },
@@ -54,6 +67,7 @@ const DEFAULT_SIZES: Partial<Record<ObjectType, { w: number; h: number }>> = {
 
 const CLICK_SLOP = 4;
 const HIT_TOLERANCE = 8;
+const HANDLE_RADIUS = 11;
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
   h: 'hand',
@@ -79,13 +93,16 @@ export class CanvasController {
   tool: Tool = 'select';
   editingId: string | null = null;
   canEdit = true;
+  minimapOn = true;
 
   private readonly renderer: Renderer;
+  private theme: CanvasTheme = themeByName('light');
   private gesture: Gesture | null = null;
   private marquee: Rect | null = null;
   private draftShape: Scene['draftShape'] = null;
   private draftConnector: Scene['draftConnector'] = null;
   private connectTarget: string | null = null;
+  private hoverId: string | null = null;
   private spaceHeld = false;
   private width = 0;
   private height = 0;
@@ -103,7 +120,7 @@ export class CanvasController {
     this.listen(canvas, 'pointermove', (e) => this.onPointerMove(e));
     this.listen(canvas, 'pointerup', (e) => this.onPointerUp(e));
     this.listen(canvas, 'pointercancel', (e) => this.onPointerUp(e));
-    this.listen(canvas, 'pointerleave', () => this.store.setCursor(null));
+    this.listen(canvas, 'pointerleave', () => this.onPointerLeave());
     this.listen(canvas, 'dblclick', (e) => this.onDoubleClick(e));
     this.listen(canvas, 'wheel', (e) => this.onWheel(e), { passive: false });
     this.listen(canvas, 'contextmenu', (e) => e.preventDefault());
@@ -132,6 +149,17 @@ export class CanvasController {
     this.events.stateChanged();
   }
 
+  setTheme(name: 'light' | 'dark'): void {
+    this.theme = themeByName(name);
+    this.invalidate();
+  }
+
+  toggleMinimap(): void {
+    this.minimapOn = !this.minimapOn;
+    this.events.stateChanged();
+    this.invalidate();
+  }
+
   zoomBy(factor: number): void {
     this.view.zoomAt({ x: this.width / 2, y: this.height / 2 }, factor);
     this.invalidate();
@@ -147,9 +175,10 @@ export class CanvasController {
   fitToContent(): void {
     const rects = this.store
       .objects()
-      .map((o) => (o.type === 'connector' ? this.connectorBounds(o) : rectOf(o)));
+      .map((o) => (o.type === 'connector' ? this.connectorBounds(o) : boundsOf(o)));
     const bounds = unionRect(rects);
-    if (bounds) this.view.fit(bounds, this.width, this.height);
+    // Leave room along the bottom for the tool dock and the minimap.
+    if (bounds) this.view.fit(bounds, this.width, Math.max(200, this.height - 150));
     else {
       this.view.scale = 1;
       this.view.x = -this.width / 2;
@@ -164,6 +193,41 @@ export class CanvasController {
       const object = this.store.get(id);
       return object ? [object] : [];
     });
+  }
+
+  /** Where the selection is on screen, for placing the floating toolbar. */
+  selectionScreenRect(): Rect | null {
+    const rects = this.selectedObjects().map((o) =>
+      o.type === 'connector' ? this.connectorBounds(o) : boundsOf(o),
+    );
+    const bounds = unionRect(rects);
+    if (!bounds) return null;
+    const topLeft = this.view.toScreen({ x: bounds.x, y: bounds.y });
+    return {
+      x: topLeft.x,
+      y: topLeft.y,
+      w: bounds.w * this.view.scale,
+      h: bounds.h * this.view.scale,
+    };
+  }
+
+  canRotateSelection(): boolean {
+    return this.selectedObjects().some(canRotate);
+  }
+
+  /** Turns everything turnable in the selection by `degrees` (negative is anticlockwise). */
+  rotateSelection(degrees: number): void {
+    if (!this.canEdit) return;
+    const targets = this.selectedObjects().filter(canRotate);
+    if (targets.length === 0) return;
+    this.store.stopCapturing();
+    this.store.transact(() => {
+      for (const object of targets) {
+        const next = ((((object.rotation ?? 0) + degrees) % 360) + 360) % 360;
+        this.store.patch(object.id, { rotation: Math.round(next * 10) / 10 });
+      }
+    });
+    this.store.stopCapturing();
   }
 
   /** Recolours the selected notes and shapes. */
@@ -294,6 +358,15 @@ export class CanvasController {
     const screen = this.screenPoint(e);
     const world = this.view.toWorld(screen);
 
+    if (this.inMinimap(screen)) {
+      const mapping = this.currentMinimap();
+      if (mapping) {
+        this.gesture = { kind: 'minimap', mapping };
+        this.centerViewOn(mapping.toWorld(screen));
+        return;
+      }
+    }
+
     if (e.button === 1 || this.tool === 'hand' || this.spaceHeld) {
       this.gesture = { kind: 'pan', last: screen };
       this.updateCursor();
@@ -324,19 +397,23 @@ export class CanvasController {
   }
 
   private beginSelect(e: PointerEvent, world: Point, screen: Point): void {
-    // Grabbing a resize handle of the single selected object.
-    if (this.canEdit && this.selection.size === 1) {
-      const selected = this.store.get([...this.selection][0]!);
-      if (selected && selected.type !== 'connector') {
-        for (const handle of HANDLE_NAMES) {
-          const p = this.view.toScreen(handlePosition(rectOf(selected), handle));
-          if (Math.hypot(p.x - screen.x, p.y - screen.y) <= 9) {
-            this.store.stopCapturing();
-            this.gesture = { kind: 'resize', id: selected.id, handle, original: rectOf(selected) };
-            return;
-          }
-        }
+    const handle = this.handleAt(screen);
+    if (handle) {
+      const id = [...this.selection][0]!;
+      const object = this.store.get(id)!;
+      this.store.stopCapturing();
+      if (handle.kind === 'rotate') this.gesture = { kind: 'rotate', id };
+      else if (handle.kind === 'endpoint') this.gesture = { kind: 'endpoint', id, end: handle.end };
+      else {
+        this.gesture = {
+          kind: 'resize',
+          id,
+          handle: handle.handle,
+          original: rectOf(object),
+          rotation: object.rotation ?? 0,
+        };
       }
+      return;
     }
 
     const hit = this.hitTest(world);
@@ -374,7 +451,8 @@ export class CanvasController {
 
     const gesture = this.gesture;
     if (!gesture) {
-      this.updateCursor(world);
+      this.updateHover(world);
+      this.updateCursor(world, screen);
       return;
     }
 
@@ -382,6 +460,11 @@ export class CanvasController {
       case 'pan':
         this.view.panBy(screen.x - gesture.last.x, screen.y - gesture.last.y);
         gesture.last = screen;
+        this.events.stateChanged();
+        break;
+
+      case 'minimap':
+        this.centerViewOn(gesture.mapping.toWorld(screen));
         this.events.stateChanged();
         break;
 
@@ -410,17 +493,28 @@ export class CanvasController {
       }
 
       case 'resize': {
-        const next = resizeRect(gesture.original, gesture.handle, world);
+        const next = resizeRotated(gesture.original, gesture.rotation, gesture.handle, world);
         this.store.patch(gesture.id, next);
         break;
       }
+
+      case 'rotate': {
+        const object = this.store.get(gesture.id);
+        if (object)
+          this.store.patch(gesture.id, { rotation: rotationToward(object, world, e.shiftKey) });
+        break;
+      }
+
+      case 'endpoint':
+        this.dragEndpoint(gesture, world);
+        break;
 
       case 'marquee': {
         this.marquee = rectFromPoints(gesture.start, world);
         this.selection.clear();
         gesture.base.forEach((id) => this.selection.add(id));
         for (const object of this.store.objects()) {
-          if (intersects(this.boundsOf(object), this.marquee)) this.selection.add(object.id);
+          if (intersects(this.boundsFor(object), this.marquee)) this.selection.add(object.id);
         }
         this.events.stateChanged();
         break;
@@ -441,6 +535,38 @@ export class CanvasController {
     this.invalidate();
   }
 
+  /** Moves one end of the selected connector, attaching it to a shape if released over one. */
+  private dragEndpoint(gesture: Extract<Gesture, { kind: 'endpoint' }>, world: Point): void {
+    const connector = this.store.get(gesture.id);
+    if (!connector) return;
+    const other = gesture.end === 'a' ? connector.toId : connector.fromId;
+    const target = this.hitTest(world, ['connector']);
+    this.connectTarget = target && target.id !== other ? target.id : null;
+
+    // Detach while dragging so the end follows the pointer; it re-attaches on release.
+    if (gesture.end === 'a') this.store.patch(gesture.id, { x: world.x, y: world.y, fromId: '' });
+    else this.store.patch(gesture.id, { x2: world.x, y2: world.y, toId: '' });
+  }
+
+  private finishEndpoint(gesture: Extract<Gesture, { kind: 'endpoint' }>): void {
+    const connector = this.store.get(gesture.id);
+    if (!connector) return;
+    if (this.connectTarget) {
+      const target = this.store.get(this.connectTarget);
+      if (target) {
+        const c = center(rectOf(target));
+        if (gesture.end === 'a') {
+          this.store.patch(gesture.id, { fromId: target.id, x: c.x, y: c.y });
+        } else {
+          this.store.patch(gesture.id, { toId: target.id, x2: c.x, y2: c.y });
+        }
+      }
+    }
+    const updated = this.store.get(gesture.id)!;
+    const { a, b } = connectorEndpoints(updated, (id) => this.store.get(id));
+    this.store.patch(gesture.id, { w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) });
+  }
+
   private onPointerUp(e: PointerEvent): void {
     const gesture = this.gesture;
     this.gesture = null;
@@ -450,20 +576,31 @@ export class CanvasController {
     if (gesture?.kind === 'move' && gesture.moved) this.adoptIntoFrames(gesture);
     if (gesture?.kind === 'draw') this.finishDraw(gesture, world);
     if (gesture?.kind === 'connect') this.finishConnect(gesture, world);
+    if (gesture?.kind === 'endpoint') this.finishEndpoint(gesture);
 
     this.marquee = null;
     this.draftShape = null;
     this.draftConnector = null;
     this.connectTarget = null;
     this.store.stopCapturing();
-    this.updateCursor(world);
+    this.updateCursor(world, this.screenPoint(e));
     this.events.stateChanged();
     this.invalidate();
   }
 
+  private onPointerLeave(): void {
+    this.store.setCursor(null);
+    if (this.hoverId) {
+      this.hoverId = null;
+      this.invalidate();
+    }
+  }
+
   private onDoubleClick(e: MouseEvent): void {
     if (!this.canEdit) return;
-    const world = this.view.toWorld(this.screenPoint(e));
+    const screen = this.screenPoint(e);
+    if (this.inMinimap(screen)) return;
+    const world = this.view.toWorld(screen);
     const hit = this.hitTest(world);
     if (hit && hit.type !== 'connector') this.startEditing(hit.id);
     else if (!hit) this.createAt('sticky', world);
@@ -492,7 +629,10 @@ export class CanvasController {
     const target = e.target as HTMLElement | null;
     if (
       target &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
     )
       return;
     const key = e.key.toLowerCase();
@@ -541,12 +681,16 @@ export class CanvasController {
     } else if (key.startsWith('arrow')) {
       e.preventDefault();
       this.nudge(key, e.shiftKey ? 10 : 1);
+    } else if (key === '[' || key === ']') {
+      this.rotateSelection((key === ']' ? 1 : -1) * (e.shiftKey ? 90 : 15));
     } else if (key === '+' || key === '=') {
       this.zoomBy(1.2);
     } else if (key === '-') {
       this.zoomBy(1 / 1.2);
     } else if (key === '0') {
       this.fitToContent();
+    } else if (key === 'm') {
+      this.toggleMinimap();
     } else if (TOOL_KEYS[key]) {
       this.setTool(TOOL_KEYS[key]!);
     }
@@ -650,6 +794,31 @@ export class CanvasController {
 
   // ---- hit testing and selection helpers -------------------------------------
 
+  /** The draggable handle under a screen point, for the single selected object. */
+  private handleAt(screen: Point): HandleHit | null {
+    if (!this.canEdit || this.selection.size !== 1) return null;
+    const object = this.store.get([...this.selection][0]!);
+    if (!object) return null;
+    const near = (p: Point, radius = HANDLE_RADIUS): boolean => {
+      const s = this.view.toScreen(p);
+      return Math.hypot(s.x - screen.x, s.y - screen.y) <= radius;
+    };
+
+    if (object.type === 'connector') {
+      const { a, b } = connectorEndpoints(object, (id) => this.store.get(id));
+      if (near(a)) return { kind: 'endpoint', end: 'a' };
+      if (near(b)) return { kind: 'endpoint', end: 'b' };
+      return null;
+    }
+    if (canRotate(object) && near(rotateKnobPosition(object, this.view.scale), 13)) {
+      return { kind: 'rotate' };
+    }
+    for (const handle of HANDLE_NAMES) {
+      if (near(rotatedHandlePosition(object, handle))) return { kind: 'resize', handle };
+    }
+    return null;
+  }
+
   /** The topmost object under a world point, or null. `skip` filters out types. */
   hitTest(world: Point, skip: ObjectType[] = []): BoardObject | null {
     const tolerance = HIT_TOLERANCE / this.view.scale;
@@ -664,11 +833,12 @@ export class CanvasController {
     for (let i = objects.length - 1; i >= 0; i--) {
       const object = objects[i]!;
       if (object.type === 'connector') continue;
-      if (this.hitsShape(object, world, tolerance)) return object;
+      if (this.hitsShape(object, toLocal(object, world), tolerance)) return object;
     }
     return null;
   }
 
+  /** `p` is already in the object's own (unrotated) frame. */
   private hitsShape(object: BoardObject, p: Point, tolerance: number): boolean {
     if (object.type === 'frame') {
       // Only the title strip and the border are grabbable, so the inside of a frame
@@ -699,8 +869,8 @@ export class CanvasController {
     return containsPoint(rectOf(object), p);
   }
 
-  private boundsOf(object: BoardObject): Rect {
-    return object.type === 'connector' ? this.connectorBounds(object) : rectOf(object);
+  private boundsFor(object: BoardObject): Rect {
+    return object.type === 'connector' ? this.connectorBounds(object) : boundsOf(object);
   }
 
   private connectorBounds(object: BoardObject): Rect {
@@ -709,14 +879,14 @@ export class CanvasController {
   }
 
   /** What a drag should move: the selection, plus everything inside any selected frame. */
-  private collectMovable(): Map<string, Rect & { x2?: number; y2?: number }> {
+  private collectMovable(): Map<string, Original> {
     const ids = new Set(this.selection);
     for (const id of this.selection) {
       if (this.store.get(id)?.type !== 'frame') continue;
       for (const object of this.store.objects()) if (object.parentId === id) ids.add(object.id);
     }
 
-    const originals = new Map<string, Rect & { x2?: number; y2?: number }>();
+    const originals = new Map<string, Original>();
     for (const id of ids) {
       const object = this.store.get(id);
       if (!object) continue;
@@ -749,6 +919,31 @@ export class CanvasController {
     this.events.stateChanged();
   }
 
+  // ---- minimap ----------------------------------------------------------------
+
+  private inMinimap(screen: Point): boolean {
+    if (!this.minimapOn || this.store.objects().length === 0 || this.width < 640) return false;
+    return containsPoint(minimapRect(this.width, this.height), screen);
+  }
+
+  private currentMinimap(): MinimapMapping | null {
+    const bounds = this.store
+      .objects()
+      .filter((o) => o.type !== 'connector')
+      .map(boundsOf);
+    return minimapMapping(
+      bounds,
+      this.view.visibleWorldRect(this.width, this.height),
+      minimapRect(this.width, this.height),
+    );
+  }
+
+  private centerViewOn(world: Point): void {
+    this.view.x = world.x - this.width / 2 / this.view.scale;
+    this.view.y = world.y - this.height / 2 / this.view.scale;
+    this.invalidate();
+  }
+
   // ---- rendering -------------------------------------------------------------
 
   private onStoreChange(): void {
@@ -762,8 +957,9 @@ export class CanvasController {
     this.frameRequested = true;
     requestAnimationFrame(() => {
       this.frameRequested = false;
-      this.renderer.render(this.scene(), this.view, this.width, this.height);
+      const animating = this.renderer.render(this.scene(), this.view, this.width, this.height);
       this.events.framePainted();
+      if (animating) this.invalidate();
     });
   }
 
@@ -773,12 +969,15 @@ export class CanvasController {
       lookup: (id) => this.store.get(id),
       selection: this.selection,
       editingId: this.editingId,
+      hoverId: this.hoverId,
       marquee: this.marquee,
       draftShape: this.draftShape,
       draftConnector: this.draftConnector,
       connectTarget: this.connectTarget,
       presence: this.store.presence(),
       showHandles: this.canEdit && this.gesture?.kind !== 'move',
+      showMinimap: this.minimapOn && this.width >= 640,
+      theme: this.theme,
     };
   }
 
@@ -809,18 +1008,38 @@ export class CanvasController {
     this.store.setCursor(world);
   }
 
-  private updateCursor(world?: Point): void {
+  private updateHover(world: Point): void {
+    const hit = this.tool === 'select' ? this.hitTest(world) : null;
+    const id = hit && hit.type !== 'connector' ? hit.id : null;
+    if (id !== this.hoverId) {
+      this.hoverId = id;
+      this.invalidate();
+    }
+  }
+
+  private updateCursor(world?: Point, screen?: Point): void {
     let cursor = 'default';
     if (this.gesture?.kind === 'pan' || this.tool === 'hand' || this.spaceHeld) {
       cursor = this.gesture?.kind === 'pan' ? 'grabbing' : 'grab';
+    } else if (this.gesture?.kind === 'rotate') {
+      cursor = 'grabbing';
     } else if (
       this.canEdit &&
       ['sticky', 'rect', 'ellipse', 'text', 'frame', 'connector'].includes(this.tool)
     ) {
       cursor = 'crosshair';
-    } else if (world && this.canEdit) {
-      const hit = this.hitTest(world);
-      if (hit) cursor = this.selection.has(hit.id) ? 'move' : 'pointer';
+    } else if (screen && this.inMinimap(screen)) {
+      cursor = 'pointer';
+    } else if (world && screen && this.canEdit) {
+      const handle = this.handleAt(screen);
+      if (handle?.kind === 'rotate') cursor = 'grab';
+      else if (handle?.kind === 'endpoint') cursor = 'crosshair';
+      else if (handle?.kind === 'resize') {
+        cursor = handle.handle === 'nw' || handle.handle === 'se' ? 'nwse-resize' : 'nesw-resize';
+      } else {
+        const hit = this.hitTest(world);
+        if (hit) cursor = this.selection.has(hit.id) ? 'move' : 'pointer';
+      }
     }
     this.canvas.style.cursor = cursor;
   }
