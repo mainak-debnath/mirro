@@ -25,6 +25,14 @@ const HANDLE_SIZE = 10;
 /** How quickly a remote cursor glides to its latest position (0..1 per frame). */
 const CURSOR_EASING = 0.32;
 
+/** Overrides for drawing somewhere other than the live screen (for example, an export). */
+export interface RenderOptions {
+  /** Canvas pixels per CSS pixel. Defaults to the screen's. */
+  pixelRatio?: number;
+  /** Set to false to leave out the dotted background grid. */
+  grid?: boolean;
+}
+
 /** Everything the renderer needs to draw one frame; owned and updated by the controller. */
 export interface Scene {
   objects: readonly BoardObject[];
@@ -61,16 +69,22 @@ export class Renderer {
   }
 
   /** Draws one frame. Returns true while something is still animating (cursors gliding). */
-  render(scene: Scene, view: Viewport, width: number, height: number): boolean {
+  render(
+    scene: Scene,
+    view: Viewport,
+    width: number,
+    height: number,
+    options: RenderOptions = {},
+  ): boolean {
     const { ctx } = this;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = options.pixelRatio ?? (window.devicePixelRatio || 1);
     this.theme = scene.theme;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = this.theme.background;
     ctx.fillRect(0, 0, width, height);
-    this.drawGrid(view, width, height);
+    if (options.grid !== false) this.drawGrid(view, width, height);
 
     // World space from here on.
     ctx.setTransform(
