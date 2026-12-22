@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type {
   Board,
   BoardMember,
+  BoardVersion,
   ShareLink,
   Workspace,
   AuthResponse,
@@ -75,6 +76,18 @@ export class ApiService {
 
   setMemberRole(boardId: string, userId: string, role: Role) {
     return this.http.put<void>(`/api/boards/${boardId}/members/${userId}`, { role });
+  }
+
+  listVersions(boardId: string) {
+    return this.http.get<{ versions: BoardVersion[] }>(`/api/boards/${boardId}/versions`);
+  }
+
+  saveVersion(boardId: string, label: string) {
+    return this.http.post<{ id: number }>(`/api/boards/${boardId}/versions`, { label });
+  }
+
+  restoreVersion(boardId: string, versionId: number) {
+    return this.http.post<void>(`/api/boards/${boardId}/versions/${versionId}/restore`, {});
   }
 
   createShareLink(boardId: string, role: ShareLink['role']) {

@@ -552,3 +552,18 @@ kbd {
     max-width: 140px;
   }
 }
+
+.versions .who {
+  min-width: 0;
+}
+
+.empty-note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.done-tag {
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 650;
+}
