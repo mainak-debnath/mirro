@@ -14,8 +14,9 @@
   padding: 48px;
   color: #fff;
   background:
-    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.18), transparent 45%),
-    linear-gradient(145deg, #4338ca 0%, #6d4df2 55%, #a259f7 100%);
+    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.2), transparent 45%),
+    radial-gradient(circle at 90% 95%, rgba(56, 189, 248, 0.35), transparent 50%),
+    linear-gradient(145deg, #3b30c4 0%, #6d4df2 55%, #a259f7 100%);
 }
 
 .logo {
@@ -71,38 +72,150 @@
   opacity: 0.8;
 }
 
-/* decorative floating notes */
+/* a tiny live-looking board */
+.preview {
+  position: absolute;
+  top: 110px;
+  right: 48px;
+  width: 330px;
+  height: 250px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.28) 1.2px, transparent 1.2px) 0 0 / 20px 20px,
+    rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 30px 70px rgba(20, 10, 80, 0.35);
+  backdrop-filter: blur(6px);
+  animation: preview-in 0.9s var(--ease) both;
+}
+
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
+
 .note {
   position: absolute;
-  border-radius: 6px;
-  box-shadow: 0 14px 30px rgba(20, 10, 80, 0.3);
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border-radius: 8px;
+  color: #2b2f45;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 14px 28px rgba(20, 10, 80, 0.3);
+  animation: float 6s ease-in-out infinite;
 }
 
 .note.a {
-  width: 120px;
-  height: 120px;
-  right: 60px;
-  top: 90px;
+  width: 104px;
+  height: 104px;
+  left: 22px;
+  top: 22px;
   background: #fde68a;
-  transform: rotate(6deg);
+  rotate: -4deg;
 }
 
 .note.b {
-  width: 96px;
-  height: 96px;
-  right: 190px;
-  top: 190px;
+  width: 98px;
+  height: 98px;
+  right: 24px;
+  bottom: 28px;
   background: #fbcfe8;
-  transform: rotate(-8deg);
+  rotate: 5deg;
+  animation-delay: -2s;
 }
 
 .note.c {
-  width: 84px;
-  height: 84px;
+  width: 82px;
+  height: 82px;
   right: 40px;
-  top: 250px;
+  top: 28px;
   background: #bfdbfe;
-  transform: rotate(-3deg);
+  rotate: 8deg;
+  animation-delay: -4s;
+}
+
+@keyframes float {
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+.link {
+  position: absolute;
+  left: 100px;
+  top: 52px;
+  width: 190px;
+  height: 120px;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 5 6;
+  opacity: 0.85;
+  animation: dash 1.6s linear infinite;
+}
+
+.link .tip {
+  fill: #fff;
+  stroke: none;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.cursor {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+.cursor i {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 10px solid #fff;
+  rotate: -25deg;
+}
+
+.cursor.maya {
+  background: #ef4a7b;
+  left: 90px;
+  top: 150px;
+  animation: roam-a 7s ease-in-out infinite;
+}
+
+.cursor.leo {
+  background: #14b8a6;
+  left: 190px;
+  top: 40px;
+  animation: roam-b 8s ease-in-out infinite;
+}
+
+@keyframes roam-a {
+  50% {
+    translate: 70px -50px;
+  }
+}
+
+@keyframes roam-b {
+  50% {
+    translate: -80px 90px;
+  }
 }
 
 /* ---- form side ---- */
@@ -147,11 +260,15 @@
   text-decoration: none;
 }
 
+.card {
+  animation: rise 0.6s var(--ease) 0.1s both;
+}
+
 .card .error {
   margin: 0 0 14px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: #fdecee;
+  background: var(--danger-soft);
 }
 
 @media (max-width: 860px) {
