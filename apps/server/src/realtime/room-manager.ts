@@ -24,6 +24,7 @@ export class RoomManager {
     this.roomOptions = {
       compactEvery: options.compactEvery ?? 100,
       onError: options.onError ?? ((error) => console.error('room persistence failed', error)),
+      onCompact: options.onCompact,
     };
   }
 
