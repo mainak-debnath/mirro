@@ -1,4 +1,4 @@
-import { TEMPLATES } from '../../canvas/templates';
+import { TEMPLATES, templateById } from '../../canvas/templates';
 import type { OnInit } from '@angular/core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -40,18 +40,20 @@ export class BoardsPage implements OnInit {
 
   readonly themeService = inject(ThemeService);
 
-  greeting(): string {
+  /** "Good evening", chosen from the clock. */
+  greetingLead(): string {
     const hour = new Date().getHours();
-    const part =
-      hour < 5
-        ? 'Working late'
-        : hour < 12
-          ? 'Good morning'
-          : hour < 18
-            ? 'Good afternoon'
-            : 'Good evening';
-    const first = this.auth.user()?.displayName.split(' ')[0];
-    return first ? `${part}, ${first}` : part;
+    return hour < 5
+      ? 'Working late'
+      : hour < 12
+        ? 'Good morning'
+        : hour < 18
+          ? 'Good afternoon'
+          : 'Good evening';
+  }
+
+  firstName(): string {
+    return this.auth.user()?.displayName.split(' ')[0] ?? '';
   }
 
   /** Each board gets its own hue, and three little notes arranged from its id, like a preview. */
@@ -139,14 +141,21 @@ export class BoardsPage implements OnInit {
     }
   }
 
+  /** Clicking a template tile makes the board straight away; the name box is optional. */
+  async createFrom(template: string): Promise<void> {
+    this.newBoardTemplate = template;
+    await this.addBoard();
+  }
+
   async addBoard(): Promise<void> {
     const workspaceId = this.selectedId();
-    const parsed = createBoardSchema.safeParse({ title: this.newBoardTitle });
     if (!workspaceId) return;
+    const template = this.newBoardTemplate;
+    const title = this.newBoardTitle.trim() || templateById(template)?.name || 'Untitled board';
+    const parsed = createBoardSchema.safeParse({ title });
     if (!parsed.success) return this.fail(parsed.error.issues[0]?.message);
     try {
       const { board } = await firstValueFrom(this.api.createBoard(workspaceId, parsed.data.title));
-      const template = this.newBoardTemplate;
       this.newBoardTitle = '';
       this.newBoardTemplate = '';
       this.error.set('');

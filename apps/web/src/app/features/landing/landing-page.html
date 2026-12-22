@@ -1,0 +1,196 @@
+<div class="landing">
+  <header class="nav">
+    <a class="brand" routerLink="/" aria-label="Mirro home">
+      <span class="mark">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 18V6l8 9 8-9v12" />
+        </svg>
+      </span>
+      Mirro
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#ai">AI facilitator</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/mainak-debnath/mirro" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="pill quiet" routerLink="/login">Sign in</a>
+      <a class="pill light" routerLink="/register">Start free</a>
+    </div>
+  </header>
+
+  <!-- ===== hero ===== -->
+  <section class="hero">
+    <p class="eyebrow"><i></i>Realtime. Offline-ready. With an AI facilitator.</p>
+    <h1>
+      <span class="sans">Ideas in sync.</span>
+      <em class="serif">Everyone on the same page.</em>
+    </h1>
+    <p class="lead">
+      Mirro is a collaborative whiteboard that stays calm when the team gets loud. Sticky notes,
+      shapes and diagrams on one infinite canvas, with an AI facilitator that tidies up after you.
+    </p>
+    <div class="cta">
+      <a class="pill amber big" routerLink="/register">Start a board</a>
+      <a class="pill ghost big" href="#features">See what is inside</a>
+    </div>
+    <p class="fine">Free to use. No install. Works in any modern browser.</p>
+
+    <!-- a tiny, living picture of the product -->
+    <div class="stage" aria-hidden="true">
+      <div class="window">
+        <div class="window-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="doc">Sprint retro</span>
+          <span class="who"
+            ><b style="--c: #f472b6">M</b><b style="--c: #34d399">L</b
+            ><b style="--c: #60a5fa">A</b></span
+          >
+        </div>
+        <div class="board">
+          <div class="frame f1">
+            <span>Went well</span>
+            <div class="note n1">Shipped the beta on time</div>
+            <div class="note n2">Great pairing sessions</div>
+          </div>
+          <div class="frame f2">
+            <span>To improve</span>
+            <div class="note n3">Deploys are slow</div>
+            <div class="note n4">Flaky checkout tests</div>
+          </div>
+          <div class="shape s1">Plan</div>
+          <div class="shape s2">Build</div>
+          <div class="shape s3">Ship</div>
+          <span class="wire w1"></span>
+          <span class="wire w2"></span>
+          <span class="cursor c-maya"><i></i>Maya</span>
+          <span class="cursor c-leo"><i></i>Leo</span>
+          <div class="ai-toast">
+            <span>&#10022;</span> Grouped 7 notes into 3 themes <kbd>Ctrl+Z</kbd> to undo
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== quiet proof ===== -->
+  <section class="proof">
+    <div>
+      <b>Merge, never overwrite</b><span>Built on a CRDT, so simultaneous edits combine.</span>
+    </div>
+    <div><b>Tested at scale</b><span>Twelve live editors and boards of 2,000 objects.</span></div>
+    <div><b>Yours to undo</b><span>Undo only touches what you did, AI included.</span></div>
+    <div><b>Open source</b><span>Read how it works, line by line.</span></div>
+  </section>
+
+  <!-- ===== ticker ===== -->
+  <section class="ticker" aria-hidden="true">
+    <div class="track">
+      @for (round of [1, 2]; track round) { @for (item of ticker; track item) {
+      <span>{{ item }}</span><i>&#10022;</i>
+      } }
+    </div>
+  </section>
+
+  <!-- ===== features ===== -->
+  <section class="features" id="features">
+    <h2>
+      Everything a team needs to
+      <em class="serif">think out loud.</em>
+    </h2>
+    <div class="bento">
+      @for (f of features; track f.title) {
+      <article class="card" [class]="'card ' + f.tone" [style.--span]="f.span">
+        <span class="icon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path [attr.d]="f.icon" />
+          </svg>
+        </span>
+        <h3>{{ f.title }}</h3>
+        <p>{{ f.text }}</p>
+      </article>
+      }
+    </div>
+  </section>
+
+  <!-- ===== AI ===== -->
+  <section class="ai" id="ai">
+    <div class="ai-copy">
+      <p class="eyebrow"><i></i>AI facilitator</p>
+      <h2>
+        Not a chat box.
+        <em class="serif">A teammate that moves things.</em>
+      </h2>
+      <p class="lead">
+        Ask for something and the facilitator works in the background while everyone keeps going.
+        What it produces lands on the canvas as a normal edit, so it syncs to everyone, and you can
+        undo it with one keystroke.
+      </p>
+    </div>
+    <ol class="steps">
+      <li>
+        <b>Group</b>
+        <span
+          >Select sticky notes and get them sorted into labelled themes, each in its own
+          frame.</span
+        >
+      </li>
+      <li>
+        <b>Diagram</b>
+        <span
+          >Describe a flow in a sentence and get connected shapes you can edit like any
+          others.</span
+        >
+      </li>
+      <li>
+        <b>Summarise</b>
+        <span>Turn a messy board into a short summary and a list of action items.</span>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ===== FAQ ===== -->
+  <section class="faq" id="faq">
+    <h2>Questions, <em class="serif">answered.</em></h2>
+    <div class="qa">
+      @for (item of questions; track item.q) {
+      <details>
+        <summary>{{ item.q }}</summary>
+        <p>{{ item.a }}</p>
+      </details>
+      }
+    </div>
+  </section>
+
+  <!-- ===== closing ===== -->
+  <section class="closing">
+    <h2>
+      Your next idea deserves a
+      <em class="serif">bigger canvas.</em>
+    </h2>
+    <a class="pill amber big" routerLink="/register">Start a board</a>
+    <p class="fine">Already have one? <a routerLink="/login">Sign in</a></p>
+  </section>
+
+  <footer class="foot">
+    <span>&copy; {{ year }} Mirro</span>
+    <a href="https://github.com/mainak-debnath/mirro" target="_blank" rel="noopener"
+      >Source on GitHub</a
+    >
+  </footer>
+</div>

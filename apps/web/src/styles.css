@@ -1,15 +1,17 @@
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/fraunces/wght-italic.css';
 
 :root {
   color-scheme: light;
 
   /* colour */
-  --bg: #f3f4fa;
-  --surface: #ffffff;
-  --surface-2: #f6f7fc;
-  --glass: rgba(255, 255, 255, 0.82);
-  --border: #e3e5f1;
-  --border-strong: #cfd3e6;
+  --bg: #f6f1e7;
+  --surface: #fffdf8;
+  --surface-2: #f3ede0;
+  --glass: rgba(255, 253, 248, 0.84);
+  --border: #e8dfcd;
+  --border-strong: #d8cdb6;
   --text: #121528;
   --muted: #666c87;
   --accent: #5b5bf0;
@@ -37,6 +39,7 @@
   --ring: 0 0 0 3px rgba(91, 91, 240, 0.28);
   --gradient: linear-gradient(135deg, var(--accent), var(--accent-2));
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
 
   font-family:
     'Inter Variable',
@@ -57,12 +60,12 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0b0d1a;
-  --surface: #151833;
-  --surface-2: #1b1f3f;
-  --glass: rgba(21, 24, 51, 0.8);
-  --border: #262b52;
-  --border-strong: #353b6b;
+  --bg: #0a0a22;
+  --surface: #14143a;
+  --surface-2: #1b1b48;
+  --glass: rgba(20, 20, 58, 0.8);
+  --border: #2a2a5c;
+  --border-strong: #3a3a73;
   --text: #eceeff;
   --muted: #9ba1c8;
   --accent: #8b7cff;
