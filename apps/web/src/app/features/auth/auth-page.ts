@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { loginSchema, registerSchema } from '@mirro/shared';
 import { errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { ThemeService } from '../../core/theme.service';
 
 /** One page for both sign-in and sign-up; the route's `mode` data picks which. */
 @Component({
@@ -16,6 +17,7 @@ export class AuthPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  readonly themeService = inject(ThemeService);
 
   readonly mode = input<'login' | 'register'>('login');
 

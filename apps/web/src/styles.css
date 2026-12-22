@@ -60,31 +60,32 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0a0a22;
-  --surface: #14143a;
-  --surface-2: #1b1b48;
-  --glass: rgba(20, 20, 58, 0.8);
-  --border: #2a2a5c;
-  --border-strong: #3a3a73;
-  --text: #eceeff;
-  --muted: #9ba1c8;
-  --accent: #8b7cff;
-  --accent-2: #c084fc;
-  --accent-hover: #a094ff;
-  --accent-soft: rgba(139, 124, 255, 0.18);
-  --accent-text: #b8afff;
-  --danger: #ff6b81;
-  --danger-soft: rgba(255, 107, 129, 0.14);
-  --tooltip-bg: #eceeff;
-  --tooltip-text: #121528;
+  /* a lighter slate-indigo with softer text: easier on the eyes than near-black */
+  --bg: #1b2040;
+  --surface: #252b4f;
+  --surface-2: #2e3560;
+  --glass: rgba(37, 43, 79, 0.84);
+  --border: #38406c;
+  --border-strong: #485088;
+  --text: #e9ebf7;
+  --muted: #a7add0;
+  --accent: #8f9dff;
+  --accent-2: #c3a1ff;
+  --accent-hover: #a8b3ff;
+  --accent-soft: rgba(143, 157, 255, 0.2);
+  --accent-text: #bdc6ff;
+  --danger: #ff7f92;
+  --danger-soft: rgba(255, 127, 146, 0.15);
+  --tooltip-bg: #e9ebf7;
+  --tooltip-text: #1b2040;
   --mesh:
-    radial-gradient(60% 50% at 12% 8%, rgba(139, 124, 255, 0.22), transparent 70%),
-    radial-gradient(50% 45% at 92% 4%, rgba(192, 132, 252, 0.16), transparent 70%),
-    radial-gradient(40% 40% at 70% 100%, rgba(56, 189, 248, 0.1), transparent 70%);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 32px 72px rgba(0, 0, 0, 0.6);
-  --ring: 0 0 0 3px rgba(139, 124, 255, 0.4);
+    radial-gradient(60% 50% at 12% 8%, rgba(143, 157, 255, 0.16), transparent 70%),
+    radial-gradient(50% 45% at 92% 4%, rgba(195, 161, 255, 0.1), transparent 70%),
+    radial-gradient(40% 40% at 70% 100%, rgba(90, 190, 255, 0.07), transparent 70%);
+  --shadow-sm: 0 1px 2px rgba(8, 10, 30, 0.3);
+  --shadow: 0 1px 2px rgba(8, 10, 30, 0.25), 0 12px 32px rgba(8, 10, 30, 0.35);
+  --shadow-lg: 0 2px 6px rgba(8, 10, 30, 0.3), 0 32px 72px rgba(8, 10, 30, 0.5);
+  --ring: 0 0 0 3px rgba(143, 157, 255, 0.4);
 }
 
 * {

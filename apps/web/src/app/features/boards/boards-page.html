@@ -91,9 +91,10 @@
       </div>
       <div class="tiles">
         <button type="button" class="tile" (click)="createFrom('')" data-testid="tile-blank">
-          <span class="art" data-kind="blank"></span>
+          <span class="art blank"></span>
           <b>Blank board</b>
           <small>An empty infinite canvas</small>
+          <span class="use">Start blank &rarr;</span>
         </button>
         @for (t of templates; track t.id) {
         <button
@@ -102,9 +103,122 @@
           (click)="createFrom(t.id)"
           [attr.data-testid]="'tile-' + t.id"
         >
-          <span class="art" [attr.data-kind]="t.id"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="art">
+            <svg viewBox="0 0 200 110" aria-hidden="true">
+              @switch (t.id) { @case ('retro') {
+              <rect width="200" height="110" fill="#ffe1d0" />
+              <g>
+                <rect x="10" y="12" width="56" height="86" rx="7" fill="#fff" opacity=".85" />
+                <rect x="10" y="12" width="56" height="15" rx="7" fill="#7bd8a4" />
+                <rect x="16" y="33" width="44" height="14" rx="3" fill="#bff0d6" />
+                <rect x="16" y="52" width="44" height="14" rx="3" fill="#bff0d6" />
+                <rect x="72" y="12" width="56" height="86" rx="7" fill="#fff" opacity=".85" />
+                <rect x="72" y="12" width="56" height="15" rx="7" fill="#ffb36b" />
+                <rect x="78" y="33" width="44" height="14" rx="3" fill="#ffd9b0" />
+                <rect x="78" y="52" width="44" height="14" rx="3" fill="#ffd9b0" />
+                <rect x="78" y="71" width="44" height="14" rx="3" fill="#ffd9b0" />
+                <rect x="134" y="12" width="56" height="86" rx="7" fill="#fff" opacity=".85" />
+                <rect x="134" y="12" width="56" height="15" rx="7" fill="#8db8ff" />
+                <rect x="140" y="33" width="44" height="14" rx="3" fill="#c5dcff" />
+                <rect x="140" y="52" width="44" height="14" rx="3" fill="#c5dcff" />
+              </g>
+              } @case ('kanban') {
+              <rect width="200" height="110" fill="#d3e4ff" />
+              <g>
+                <rect x="8" y="12" width="42" height="86" rx="6" fill="#fff" opacity=".85" />
+                <rect x="8" y="12" width="42" height="12" rx="6" fill="#b9a8ff" />
+                <rect x="13" y="30" width="32" height="16" rx="3" fill="#e4dcff" />
+                <rect x="13" y="51" width="32" height="16" rx="3" fill="#e4dcff" />
+                <rect x="56" y="12" width="42" height="86" rx="6" fill="#fff" opacity=".85" />
+                <rect x="56" y="12" width="42" height="12" rx="6" fill="#7fb4ff" />
+                <rect x="61" y="30" width="32" height="16" rx="3" fill="#cfe2ff" />
+                <rect x="104" y="12" width="42" height="86" rx="6" fill="#fff" opacity=".85" />
+                <rect x="104" y="12" width="42" height="12" rx="6" fill="#ffd166" />
+                <rect x="109" y="30" width="32" height="16" rx="3" fill="#ffefb8" />
+                <rect x="109" y="51" width="32" height="16" rx="3" fill="#ffefb8" />
+                <rect x="152" y="12" width="42" height="86" rx="6" fill="#fff" opacity=".85" />
+                <rect x="152" y="12" width="42" height="12" rx="6" fill="#6fd8a0" />
+                <rect x="157" y="30" width="32" height="16" rx="3" fill="#c8f1da" />
+              </g>
+              } @case ('swot') {
+              <rect width="200" height="110" fill="#fbe9a8" />
+              <g>
+                <rect x="10" y="10" width="86" height="42" rx="7" fill="#c8f1da" />
+                <rect x="104" y="10" width="86" height="42" rx="7" fill="#ffc9c9" />
+                <rect x="10" y="58" width="86" height="42" rx="7" fill="#cfe2ff" />
+                <rect x="104" y="58" width="86" height="42" rx="7" fill="#ffd9b0" />
+                <rect x="18" y="18" width="30" height="8" rx="4" fill="#fff" opacity=".9" />
+                <rect x="112" y="18" width="30" height="8" rx="4" fill="#fff" opacity=".9" />
+                <rect x="18" y="66" width="30" height="8" rx="4" fill="#fff" opacity=".9" />
+                <rect x="112" y="66" width="30" height="8" rx="4" fill="#fff" opacity=".9" />
+                <rect x="18" y="31" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+                <rect x="42" y="31" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+                <rect x="112" y="31" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+                <rect x="18" y="79" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+                <rect x="112" y="79" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+                <rect x="136" y="79" width="20" height="14" rx="3" fill="#fff" opacity=".7" />
+              </g>
+              } @case ('brainstorm') {
+              <rect width="200" height="110" fill="#c5f0dc" />
+              <g stroke="#2f9d6b" stroke-width="1.6" fill="none" stroke-linecap="round">
+                <path d="M76 42L46 28M124 42L154 28M76 68L46 82M124 68L154 82" />
+              </g>
+              <ellipse cx="100" cy="55" rx="34" ry="22" fill="#fff" />
+              <rect x="86" y="50" width="28" height="4" rx="2" fill="#9be0c0" />
+              <rect x="90" y="58" width="20" height="4" rx="2" fill="#c5f0dc" />
+              <rect
+                x="22"
+                y="14"
+                width="34"
+                height="26"
+                rx="4"
+                fill="#fde68a"
+                transform="rotate(-4 39 27)"
+              />
+              <rect
+                x="144"
+                y="14"
+                width="34"
+                height="26"
+                rx="4"
+                fill="#f9a8d4"
+                transform="rotate(4 161 27)"
+              />
+              <rect
+                x="22"
+                y="70"
+                width="34"
+                height="26"
+                rx="4"
+                fill="#93c5fd"
+                transform="rotate(3 39 83)"
+              />
+              <rect
+                x="144"
+                y="70"
+                width="34"
+                height="26"
+                rx="4"
+                fill="#fdba74"
+                transform="rotate(-3 161 83)"
+              />
+              } @case ('flow') {
+              <rect width="200" height="110" fill="#ffd0e0" />
+              <g stroke="#c2417a" stroke-width="1.6" fill="none" stroke-linecap="round">
+                <path d="M46 55H60M96 55H108M144 55H152M126 38V26M126 72V84" />
+              </g>
+              <rect x="10" y="43" width="36" height="24" rx="12" fill="#fff" />
+              <rect x="60" y="41" width="36" height="28" rx="5" fill="#fff" />
+              <path d="M126 36l18 19-18 19-18-19z" fill="#fff" />
+              <rect x="152" y="43" width="36" height="24" rx="12" fill="#fff" />
+              <rect x="110" y="8" width="32" height="18" rx="4" fill="#ffe9a8" />
+              <rect x="110" y="84" width="32" height="18" rx="4" fill="#bfe0ff" />
+              } }
+            </svg>
+          </span>
           <b>{{ t.name }}</b>
           <small>{{ t.description }}</small>
+          <span class="use">Use template &rarr;</span>
         </button>
         }
       </div>

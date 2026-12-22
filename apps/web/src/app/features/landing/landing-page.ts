@@ -1,21 +1,18 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-
-interface Feature {
-  title: string;
-  text: string;
-  tone: 'lilac' | 'peach' | 'mint' | 'butter' | 'sky' | 'rose';
-  icon: string;
-  /** How many of the grid's six columns the card takes. */
-  span: 2 | 3 | 4;
-}
+import { ThemeService } from '../../core/theme.service';
 
 interface Question {
   q: string;
   a: string;
 }
 
-/** The public front door: what Mirro is, why it is different, and a way in. */
+interface Step {
+  title: string;
+  text: string;
+}
+
+/** The public front door: what Mirro is, how it works, and a way in. */
 @Component({
   selector: 'app-landing-page',
   imports: [RouterLink],
@@ -23,63 +20,31 @@ interface Question {
   styleUrl: './landing-page.css',
 })
 export class LandingPage {
+  readonly themeService = inject(ThemeService);
   readonly year = new Date().getFullYear();
 
-  readonly ticker = [
-    'Live cursors',
-    'Works offline',
-    'AI facilitator',
-    'Version history',
-    'Comments and mentions',
-    'Roles and share links',
-    'Export PNG, SVG, PDF',
-    'Templates',
-    'Undo that is yours',
+  readonly steps: Step[] = [
+    {
+      title: 'Start a board',
+      text: 'Create a blank canvas or begin from a template such as a retrospective, a kanban or a SWOT.',
+    },
+    {
+      title: 'Invite your team',
+      text: 'Share a link and choose what people can do: edit, comment or just look.',
+    },
+    {
+      title: 'Think together',
+      text: 'Add notes, shapes and diagrams at the same time. Ask the AI facilitator to tidy up when it gets busy.',
+    },
   ];
 
-  readonly features: Feature[] = [
-    {
-      title: 'Everyone, live',
-      text: 'See cursors and names move in real time. Ten people can edit the same board and nobody overwrites anybody.',
-      span: 4,
-      tone: 'lilac',
-      icon: 'M12 3a4 4 0 110 8 4 4 0 010-8zM4 20a8 8 0 0116 0',
-    },
-    {
-      title: 'Offline is fine',
-      text: 'Lose your connection mid-thought. Keep working. Everything merges when you are back.',
-      span: 2,
-      tone: 'peach',
-      icon: 'M2 8.5a15 15 0 0120 0M5 12a10 10 0 0114 0M8.5 15.5a5 5 0 017 0M12 19h.01',
-    },
-    {
-      title: 'The right access',
-      text: 'Owners, editors, commenters and viewers, enforced on the server, with share links for each.',
-      span: 2,
-      tone: 'butter',
-      icon: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
-    },
-    {
-      title: 'An AI that edits the board',
-      text: 'Group notes into themes, turn a sentence into a diagram, or summarise the session. The result is a normal edit you can undo.',
-      span: 4,
-      tone: 'mint',
-      icon: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z',
-    },
-    {
-      title: 'Go back in time',
-      text: 'Every board keeps its history. Save a version, compare, and restore without losing the way forward.',
-      span: 3,
-      tone: 'sky',
-      icon: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2',
-    },
-    {
-      title: 'Talk on the canvas',
-      text: 'Comment on any object, mention a teammate, and they get a notification that opens right there.',
-      span: 3,
-      tone: 'rose',
-      icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
-    },
+  readonly extras = [
+    'Sticky notes, shapes, text and connectors',
+    'Frames to group ideas',
+    'Export as PNG, SVG or PDF',
+    'Starter templates',
+    'Light and dark themes',
+    'Undo and redo that is yours alone',
   ];
 
   readonly questions: Question[] = [
