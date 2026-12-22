@@ -49,6 +49,73 @@
         </span>
         }
       </div>
+      } @if (canEdit()) {
+      <div class="ai-wrap">
+        <button
+          type="button"
+          class="chip ai-btn"
+          [class.busy]="aiBusy()"
+          (click)="toggleAiMenu()"
+          aria-label="AI facilitator"
+          data-testid="ai-btn"
+        >
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"
+            />
+          </svg>
+          AI
+        </button>
+        @if (aiMenuOpen()) {
+        <div class="ai-shield" (click)="aiMenuOpen.set(false)" role="presentation"></div>
+        <div class="ai-menu" role="menu" data-testid="ai-menu">
+          <h3>AI facilitator</h3>
+          <button
+            type="button"
+            class="ai-item"
+            [disabled]="selectedNoteIds().length < 2 || aiBusy()"
+            (click)="runAi('cluster')"
+            data-testid="ai-cluster"
+          >
+            <b>Group selected notes</b>
+            <span>
+              {{ selectedNoteIds().length < 2 ? 'Select two or more sticky notes first' : 'Cluster '
+              + selectedNoteIds().length + ' notes into labelled themes' }}
+            </span>
+          </button>
+          <div class="ai-item stack">
+            <b>Draw a diagram</b>
+            <textarea
+              class="input"
+              rows="2"
+              placeholder="e.g. user signs up -> verify email -> welcome screen"
+              [ngModel]="aiPrompt()"
+              (ngModelChange)="aiPrompt.set($event)"
+              data-testid="ai-prompt"
+            ></textarea>
+            <button
+              type="button"
+              class="btn"
+              [disabled]="aiPrompt().trim().length < 3 || aiBusy()"
+              (click)="runAi('diagram')"
+              data-testid="ai-diagram"
+            >
+              Draw it
+            </button>
+          </div>
+          <button
+            type="button"
+            class="ai-item"
+            [disabled]="aiBusy()"
+            (click)="runAi('summary')"
+            data-testid="ai-summary"
+          >
+            <b>Summarise the board</b>
+            <span>Key points and action items, placed on the canvas</span>
+          </button>
+        </div>
+        }
+      </div>
       }
 
       <app-notification-bell />
@@ -501,5 +568,19 @@
     <p class="empty-note">Viewers can read comments but not write them.</p>
     }
   </aside>
+  } @if (aiJob(); as job) {
+  <div class="ai-status" role="status" data-testid="ai-status">
+    <span class="spark"></span>
+    <span class="ai-text">
+      <b
+        >{{ job.kind === 'cluster' ? 'Grouping notes' : job.kind === 'diagram' ? 'Drawing diagram' :
+        'Summarising' }}</b
+      >
+      <small>{{ job.message }}</small>
+    </span>
+    <span class="bar"><i [style.width.%]="job.progress"></i></span>
+  </div>
+  } @else if (aiNotice()) {
+  <div class="ai-status notice" role="status" data-testid="ai-notice">{{ aiNotice() }}</div>
   }
 </div>
