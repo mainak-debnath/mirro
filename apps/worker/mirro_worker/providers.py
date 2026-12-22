@@ -71,5 +71,9 @@ class OpenAICompatibleProvider:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 payload = json.load(response)
             return payload["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as error:
+            # The service explains itself in the body (bad key, unknown model, quota ...).
+            detail = error.read().decode("utf-8", "replace").strip().replace("\n", " ")[:300]
+            raise ProviderError(f"model request failed: HTTP {error.code} {detail}") from error
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as error:
             raise ProviderError(f"model request failed: {error}") from error
