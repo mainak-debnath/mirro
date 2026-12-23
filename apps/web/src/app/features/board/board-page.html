@@ -690,8 +690,15 @@
         you go quiet.' }}</small
       >
     </span>
-    <button type="button" class="voice-done" (click)="toggleVoice()" data-testid="voice-done">
-      Done
+    <button
+      type="button"
+      class="voice-stop"
+      (click)="toggleVoice()"
+      aria-label="Stop listening"
+      title="Stop listening"
+      data-testid="voice-stop"
+    >
+      <span class="stop-square"></span>
     </button>
   </div>
   } @else if (aiJob(); as job) {
@@ -715,7 +722,7 @@
       <b>{{ aiRunLabel(run) }}</b>
       <small>Anyone who can edit can take it back.</small>
     </span>
-    <button type="button" class="voice-done" (click)="undoAiResult()" data-testid="ai-undo-button">
+    <button type="button" class="pill-action" (click)="undoAiResult()" data-testid="ai-undo-button">
       Undo AI result
     </button>
   </div>
