@@ -33,7 +33,7 @@ def _text(value: object, limit: int) -> str:
     return str(value).strip()[:limit] if isinstance(value, (str, int, float)) else ""
 
 
-def validate_cluster(data: dict, note_ids: list[str]) -> dict:
+def validate_cluster(data: dict, note_ids: list[str], min_themes: int = 1) -> dict:
     themes_in = data.get("themes")
     if not isinstance(themes_in, list) or not themes_in:
         raise InvalidAnswer('"themes" must be a non-empty list')
@@ -50,6 +50,11 @@ def validate_cluster(data: dict, note_ids: list[str]) -> dict:
             themes.append({"label": label, "noteIds": ids})
     if not themes:
         raise InvalidAnswer("No theme had a label and valid note ids")
+    if len(themes) < min_themes:
+        # Counted before any forgotten notes are gathered under "Other", which is not a real theme.
+        raise InvalidAnswer(
+            f"Only {len(themes)} theme(s) found; split the notes into at least {min_themes} themes by topic"
+        )
     missing = [i for i in note_ids if i not in seen]
     if missing:  # the model forgot some notes: keep them rather than lose them
         themes.append({"label": "Other", "noteIds": missing})

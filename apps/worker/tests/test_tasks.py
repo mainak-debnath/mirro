@@ -48,6 +48,31 @@ class RunJobTests(unittest.TestCase):
         self.assertEqual(result["themes"][0]["label"], "Deploy")
         self.assertTrue(any("built-in" in m for m in messages))
 
+    def test_a_one_theme_answer_for_many_notes_is_sent_back_and_the_second_try_is_used(self):
+        many = {"notes": [{"id": str(i), "text": t} for i, t in enumerate(
+            ["slow deploys", "ci takes forever", "great team spirit", "loved the offsite"], 1)]}
+        lumped = json.dumps({"themes": [{"label": "Ideas", "noteIds": ["1", "2", "3", "4"]}]})
+        split = json.dumps({"themes": [{"label": "Delivery", "noteIds": ["1", "2"]}, {"label": "Culture", "noteIds": ["3", "4"]}]})
+        model = Scripted(lumped, split)
+        result = run_job("cluster", many, model, lambda p, m: None)
+        self.assertEqual([t["label"] for t in result["themes"]], ["Delivery", "Culture"])
+        self.assertIn("at least 2 themes", model.calls[1])
+
+    def test_a_model_that_keeps_lumping_falls_back_and_the_job_still_succeeds(self):
+        # The notes share no words, so the built-in facilitator itself answers with one theme: that must not fail the job.
+        many = {"notes": [{"id": str(i), "text": t} for i, t in enumerate(["alpha", "bravo", "charlie", "delta"], 1)]}
+        lumped = json.dumps({"themes": [{"label": "Ideas", "noteIds": ["1", "2", "3", "4"]}]})
+        messages = []
+        result = run_job("cluster", many, Scripted(lumped, lumped), lambda p, m: messages.append(m))
+        self.assertEqual(len(result["themes"]), 1)
+        self.assertTrue(any("built-in" in m for m in messages))
+
+    def test_two_notes_may_be_one_theme(self):
+        lumped = json.dumps({"themes": [{"label": "Deploys", "noteIds": ["1", "2"]}]})
+        model = Scripted(lumped)
+        self.assertEqual(len(run_job("cluster", NOTES, model, lambda p, m: None)["themes"]), 1)
+        self.assertEqual(len(model.calls), 1)
+
     def test_falls_back_when_the_model_is_unreachable(self):
         model = Scripted(ProviderError("down"))
         result = run_job("diagram", {"prompt": "a -> b"}, model, lambda p, m: None)
