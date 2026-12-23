@@ -10,6 +10,7 @@ import {
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
+import { prefetchBoardState } from './board-state';
 import type { Point } from './geometry';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'offline' | 'denied';
@@ -66,6 +67,8 @@ export class BoardStore {
   private status: ConnectionStatus = 'connecting';
   private synced = false;
   private localLoaded = false;
+  private prefetched = false;
+  private destroyed = false;
   private readonly onBrowserOnline = () => this.provider.connect();
 
   constructor(private readonly options: BoardStoreOptions) {
@@ -110,6 +113,18 @@ export class BoardStore {
 
     this.provider.awareness.setLocalStateField('user', options.user);
     this.provider.awareness.setLocalStateField('cursor', null);
+
+    // Start downloading the board now, while the websocket is still connecting.
+    void prefetchBoardState(
+      this.doc,
+      { url: `/api/boards/${options.boardId}/state`, token: options.token },
+      (...args) => fetch(...args),
+      () => this.destroyed,
+    ).then((ok) => {
+      if (!ok) return;
+      this.prefetched = true;
+      this.emit();
+    });
   }
 
   // ---- change notification -------------------------------------------------
@@ -130,9 +145,9 @@ export class BoardStore {
     return this.status;
   }
 
-  /** True once there is something to show: the server copy, or the one saved on this device. */
+  /** True once there is something to show: the server copy (by download or socket), or the one saved on this device. */
   get isReady(): boolean {
-    return this.synced || this.localLoaded;
+    return this.synced || this.localLoaded || this.prefetched;
   }
 
   get count(): number {
@@ -238,6 +253,7 @@ export class BoardStore {
   }
 
   destroy(): void {
+    this.destroyed = true;
     window.removeEventListener('online', this.onBrowserOnline);
     this.listeners.clear();
     this.provider.awareness.setLocalState(null);
