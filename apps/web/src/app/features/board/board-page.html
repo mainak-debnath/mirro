@@ -313,14 +313,20 @@
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.path" /></svg>
       </button>
-      } @if (voiceSupported) {
+      }
       <span class="sep"></span>
       <button
         type="button"
         class="tool mic"
         [class.listening]="listening()"
-        [disabled]="!canEdit()"
-        [attr.data-tip]="listening() ? 'Stop listening' : 'Voice note: speak to add sticky notes'"
+        [disabled]="!canEdit() || voiceMode() === 'none'"
+        [attr.data-tip]="
+          voiceMode() === 'none'
+            ? 'Voice notes are not available in this browser'
+            : listening()
+              ? 'Stop listening'
+              : 'Voice note: speak to add sticky notes'
+        "
         [attr.aria-label]="listening() ? 'Stop voice notes' : 'Start voice notes'"
         [attr.aria-pressed]="listening()"
         data-testid="tool-voice"
@@ -330,7 +336,6 @@
           <path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" />
         </svg>
       </button>
-      }
     </nav>
 
     <!-- bottom left: history -->

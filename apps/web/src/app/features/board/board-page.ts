@@ -29,7 +29,13 @@ import type {
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { applyAiResult } from '../../canvas/ai-apply';
 import { FILL_COLORS as NOTE_COLORS } from '../../canvas/palette';
-import { VoiceNotes, findRecognition } from '../../canvas/voice';
+import { VoiceNotes, findRecognition, type VoiceHandlers } from '../../canvas/voice';
+import {
+  StreamingVoice,
+  canStreamAudio,
+  openBrowserMic,
+  type SocketLike,
+} from '../../canvas/voice-stream';
 import {
   boardToSvg,
   canvasToBlob,
@@ -206,11 +212,21 @@ export class BoardPage implements OnDestroy {
   readonly aiPrompt = signal('');
   readonly aiJob = signal<AiJob | null>(null);
   readonly aiNotice = signal('');
-  /** Voice notes need the browser's speech recognition (Chrome, Edge, Safari). */
-  readonly voiceSupported = findRecognition() !== null;
+  /**
+   * Voice notes. Preferred: stream the microphone to the transcription service through a token
+   * from our server, which works in every modern browser. If the server has no key, or the
+   * token cannot be had, the browser's own speech recognition is used where it exists.
+   */
+  private readonly voiceStreaming = signal(false);
+  private readonly canStream = canStreamAudio();
+  private readonly hasNativeVoice = findRecognition() !== null;
+  readonly voiceMode = computed<'stream' | 'native' | 'none'>(() =>
+    this.voiceStreaming() && this.canStream ? 'stream' : this.hasNativeVoice ? 'native' : 'none',
+  );
   readonly listening = signal(false);
   readonly voiceCaption = signal('');
   private voice?: VoiceNotes;
+  private streamVoice?: StreamingVoice;
   private voiceCount = 0;
 
   readonly selectedNoteIds = signal<string[]>([]);
@@ -258,6 +274,9 @@ export class BoardPage implements OnDestroy {
       this.error.set(errorMessage(error));
       return;
     }
+    firstValueFrom(this.api.getVoiceInfo(this.boardId()))
+      .then((info) => this.voiceStreaming.set(info.streaming))
+      .catch(() => undefined);
 
     const me = this.auth.user() ?? user;
     if (!me || !token) return;
@@ -468,31 +487,65 @@ export class BoardPage implements OnDestroy {
     }
   }
 
-  /** Starts or stops listening; each finished phrase becomes a sticky note. */
-  toggleVoice(): void {
-    const Ctor = findRecognition();
-    if (!Ctor || !this.controller || !this.canEdit()) return;
-    this.voice ??= new VoiceNotes(
-      Ctor,
-      {
-        onPhrase: (text) => {
-          const color = NOTE_COLORS[this.voiceCount++ % NOTE_COLORS.length];
-          this.controller?.addStickyNote(text, color);
-        },
-        onInterim: (text) => this.voiceCaption.set(text),
-        onListening: (on) => {
-          this.listening.set(on);
-          if (!on) this.voiceCaption.set('');
-        },
-        onError: (message) => {
-          this.aiNotice.set(message);
-          this.dismissAiNoticeSoon(8000);
-        },
+  private voiceHandlers(): VoiceHandlers {
+    return {
+      onPhrase: (text) => {
+        const color = NOTE_COLORS[this.voiceCount++ % NOTE_COLORS.length];
+        this.controller?.addStickyNote(text, color);
       },
-      navigator.language || 'en-US',
-    );
-    if (this.voice.listening) this.voice.stop();
-    else this.voice.start();
+      onInterim: (text) => this.voiceCaption.set(text),
+      onListening: (on) => {
+        this.listening.set(on);
+        if (!on) this.voiceCaption.set('');
+      },
+      onError: (message) => this.notify(message, 8000),
+    };
+  }
+
+  private notify(message: string, ms: number): void {
+    this.aiNotice.set(message);
+    this.dismissAiNoticeSoon(ms);
+  }
+
+  /** Starts or stops listening; each finished phrase becomes a sticky note. */
+  async toggleVoice(): Promise<void> {
+    if (!this.controller || !this.canEdit() || this.voiceMode() === 'none') return;
+    if (this.streamVoice?.listening) return this.streamVoice.stop();
+    if (this.voice?.listening) return this.voice.stop();
+
+    if (this.voiceMode() === 'stream') {
+      this.streamVoice ??= new StreamingVoice(
+        {
+          getToken: async () => {
+            try {
+              return await firstValueFrom(this.api.getVoiceToken(this.boardId()));
+            } catch (error) {
+              if ((error as { status?: number }).status === 429) {
+                this.notify('Too many voice sessions. Wait a minute and try again.', 8000);
+              }
+              throw error;
+            }
+          },
+          openMic: openBrowserMic,
+          openSocket: (url) => new WebSocket(url) as unknown as SocketLike,
+        },
+        this.voiceHandlers(),
+      );
+      const result = await this.streamVoice.start();
+      if (result !== 'unavailable') return;
+      if (!this.hasNativeVoice) {
+        this.notify('Voice notes are unavailable right now. Try again in a moment.', 8000);
+        return;
+      }
+    }
+    this.startNativeVoice();
+  }
+
+  private startNativeVoice(): void {
+    const Ctor = findRecognition();
+    if (!Ctor) return;
+    this.voice ??= new VoiceNotes(Ctor, this.voiceHandlers(), navigator.language || 'en-US');
+    this.voice.start();
   }
 
   toggleAiMenu(): void {
@@ -833,6 +886,7 @@ export class BoardPage implements OnDestroy {
     clearTimeout(this.aiDismissTimer);
     clearInterval(this.commentTimer);
     this.voice?.stop();
+    this.streamVoice?.stop();
     this.controller?.destroy();
     this.store?.destroy();
     delete (window as unknown as { __mirro?: unknown }).__mirro;
