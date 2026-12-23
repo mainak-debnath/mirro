@@ -32,6 +32,14 @@ function fakeStore() {
 }
 
 describe('templates', () => {
+  it('offers a user journey with five stages and doing, thinking and feeling rows', () => {
+    const journey = templateById('journey');
+    expect(journey?.name).toBe('User journey');
+    expect(journey?.pieces.filter((p) => p.type === 'frame')).toHaveLength(5);
+    expect(journey?.pieces.filter((p) => p.type === 'sticky')).toHaveLength(15);
+    expect(journey?.links).toHaveLength(4);
+  });
+
   it('has unique ids and readable names', () => {
     const ids = TEMPLATES.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
