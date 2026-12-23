@@ -93,7 +93,23 @@ Everything is set by environment variable.
 | `LLM_BASE_URL`       | worker  | Base URL of that API (for example `https://generativelanguage.googleapis.com/v1beta/openai`).                                            |
 | `LLM_MODEL`          | worker  | Model name to request.                                                                                                                   |
 
-Never commit keys. Set them in your host's dashboard.
+Never commit keys. Set them in your host's dashboard. `.env.example` lists every variable with a
+safe placeholder; copy it to `apps/server/.env` for local work.
+
+## Test logins
+
+There are no shared passwords. Sign-up is open: create an account at `/register` with any email,
+create a workspace, then a board, and invite others from the Share button.
+
+To look at the same board as four people with different roles, use the test hooks below. On a
+server with `EVAL_MODE=true`, `POST /api/eval/session` makes a board and four users
+(owner, editor, commenter and viewer) and returns a token for each. To open that board in a
+browser as one of them, open the site's console and run:
+
+    localStorage.setItem('mirro.token', '<one of the tokens>')
+
+then visit `/boards/<board_id>`. Use a separate browser profile, or a different address such as
+`localhost` next to `127.0.0.1`, for each person, because the token is stored per site.
 
 ## Test hooks
 
