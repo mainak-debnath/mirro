@@ -332,9 +332,13 @@
         data-testid="tool-voice"
         (click)="toggleVoice()"
       >
+        @if (listening()) {
+        <span class="stop-square" aria-hidden="true"></span>
+        } @else {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" />
         </svg>
+        }
       </button>
     </nav>
 
@@ -690,16 +694,6 @@
         you go quiet.' }}</small
       >
     </span>
-    <button
-      type="button"
-      class="voice-stop"
-      (click)="toggleVoice()"
-      aria-label="Stop listening"
-      title="Stop listening"
-      data-testid="voice-stop"
-    >
-      <span class="stop-square"></span>
-    </button>
   </div>
   } @else if (aiJob(); as job) {
   <div class="ai-status" role="status" data-testid="ai-status">
