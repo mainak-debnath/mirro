@@ -973,7 +973,7 @@ button.ai-item:hover:not(:disabled) {
   }
 }
 
-.voice-done {
+.pill-action {
   flex: none;
   margin-left: 6px;
   padding: 7px 14px;
@@ -987,7 +987,7 @@ button.ai-item:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.voice-done:hover {
+.pill-action:hover {
   filter: brightness(1.08);
 }
 
@@ -1029,6 +1029,44 @@ button.ai-item:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.ai-status.undo .voice-done {
+.ai-status.undo .pill-action {
   background: var(--gradient);
+}
+
+/* The stop button in the listening bar: a red circle with a white square, as in voice chats. */
+.voice-stop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e5484d;
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--ease),
+    filter 0.15s var(--ease);
+}
+
+.voice-stop:hover {
+  filter: brightness(1.1);
+}
+
+.voice-stop:active {
+  transform: scale(0.94);
+}
+
+.voice-stop:focus-visible {
+  outline: 2px solid var(--accent, #7c6cf0);
+  outline-offset: 3px;
+}
+
+.stop-square {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #fff;
 }
