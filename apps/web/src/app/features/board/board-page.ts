@@ -28,6 +28,8 @@ import type {
 } from '../../core/models';
 import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/board-store';
 import { applyAiResult } from '../../canvas/ai-apply';
+import { FILL_COLORS as NOTE_COLORS } from '../../canvas/palette';
+import { VoiceNotes, findRecognition } from '../../canvas/voice';
 import {
   boardToSvg,
   canvasToBlob,
@@ -204,6 +206,13 @@ export class BoardPage implements OnDestroy {
   readonly aiPrompt = signal('');
   readonly aiJob = signal<AiJob | null>(null);
   readonly aiNotice = signal('');
+  /** Voice notes need the browser's speech recognition (Chrome, Edge, Safari). */
+  readonly voiceSupported = findRecognition() !== null;
+  readonly listening = signal(false);
+  readonly voiceCaption = signal('');
+  private voice?: VoiceNotes;
+  private voiceCount = 0;
+
   readonly selectedNoteIds = signal<string[]>([]);
   /** Every selected object (shapes and arrows), used to review just part of a design. */
   readonly selectedAllIds = signal<string[]>([]);
@@ -457,6 +466,33 @@ export class BoardPage implements OnDestroy {
       this.aiNotice.set('Could not export this board. Try a smaller area or another format.');
       this.dismissAiNoticeSoon(8000);
     }
+  }
+
+  /** Starts or stops listening; each finished phrase becomes a sticky note. */
+  toggleVoice(): void {
+    const Ctor = findRecognition();
+    if (!Ctor || !this.controller || !this.canEdit()) return;
+    this.voice ??= new VoiceNotes(
+      Ctor,
+      {
+        onPhrase: (text) => {
+          const color = NOTE_COLORS[this.voiceCount++ % NOTE_COLORS.length];
+          this.controller?.addStickyNote(text, color);
+        },
+        onInterim: (text) => this.voiceCaption.set(text),
+        onListening: (on) => {
+          this.listening.set(on);
+          if (!on) this.voiceCaption.set('');
+        },
+        onError: (message) => {
+          this.aiNotice.set(message);
+          this.dismissAiNoticeSoon(8000);
+        },
+      },
+      navigator.language || 'en-US',
+    );
+    if (this.voice.listening) this.voice.stop();
+    else this.voice.start();
   }
 
   toggleAiMenu(): void {
@@ -796,6 +832,7 @@ export class BoardPage implements OnDestroy {
     this.destroyed = true;
     clearTimeout(this.aiDismissTimer);
     clearInterval(this.commentTimer);
+    this.voice?.stop();
     this.controller?.destroy();
     this.store?.destroy();
     delete (window as unknown as { __mirro?: unknown }).__mirro;

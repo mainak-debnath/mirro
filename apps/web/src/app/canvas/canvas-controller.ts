@@ -24,6 +24,7 @@ import {
 } from './geometry';
 import { minimapMapping, minimapRect, type MinimapMapping } from './minimap';
 import { DEFAULT_SHAPE_COLOR, DEFAULT_STICKY_COLOR } from './palette';
+import { nextNoteSpot } from './voice';
 import { Renderer, type Scene } from './renderer';
 import { themeByName, type CanvasTheme } from './theme';
 import { Viewport } from './viewport';
@@ -769,6 +770,22 @@ export class CanvasController {
   }
 
   // ---- creating things ------------------------------------------------------
+
+  /**
+   * Adds a sticky note with this text in the first free spot near the middle of the screen,
+   * and selects it. Each call is its own undo step.
+   */
+  addStickyNote(text: string, color: string = DEFAULT_STICKY_COLOR): string {
+    const size = DEFAULT_SIZES.sticky!;
+    const spot = nextNoteSpot(this.contentRects(), this.viewCenter(), size);
+    this.store.stopCapturing();
+    const object = this.store.create({ type: 'sticky', ...spot, ...size, text, color });
+    this.selection.clear();
+    this.selection.add(object.id);
+    this.events.stateChanged();
+    this.invalidate();
+    return object.id;
+  }
 
   private createAt(type: 'sticky' | 'text', world: Point): void {
     const size = DEFAULT_SIZES[type]!;
