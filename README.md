@@ -22,6 +22,10 @@ takes about a minute to wake up).
 - **Comments:** comment on an object, mention people with `@name`, get notifications.
 - **AI facilitator:** group notes into themes, draw a diagram from text, summarise the board. Runs
   in the background with progress, and the result is a normal edit you can undo.
+- **Critique my design:** the facilitator reviews a system diagram (or just the selected shapes) and
+  leaves comments on the weak spots, such as a single point of failure or a missing cache.
+- **Voice notes:** click the microphone in the tool dock and speak; each phrase becomes a sticky
+  note. Needs a browser with speech recognition (Chrome, Edge, Safari) and microphone permission.
 - **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm and
   User flow starters.
 - Light and dark themes.

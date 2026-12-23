@@ -202,6 +202,25 @@ Undo is per person (see above), so the AI result is undoable by the person who r
 Anyone else on the board can still reverse it from version history, because the server saved a
 "Before AI" version when the job was created.
 
+### Design critique
+
+`critique` is a fourth job kind, but its result is not a board edit. The worker looks at the
+labelled shapes and the connectors between them and returns a few short comments, each pointing at
+a shape or at the board as a whole. The server then posts them through the normal comments
+service as the built-in "Mirro facilitator" account (created by migration 008, with a password
+nobody can use to sign in). Writing them on the server means the review still lands if the
+asker closes the tab, and they appear in the ordinary comments panel, where an owner can resolve
+or delete them. Without a model key the worker runs rule-based checks (a shape that everything
+depends on, no cache, no queue for slow work, no auth, no monitoring).
+
+### Voice notes
+
+Voice notes run entirely in the browser with its speech recognition, so no audio leaves the app
+through our servers and there is nothing to deploy. `canvas/voice.ts` wraps the browser API behind a
+small interface (so tests use a fake) and each finished phrase becomes one sticky note in the
+free slot nearest the middle of the screen. Each note is created in its own undo step. The button
+is hidden when the browser has no speech recognition (Firefox).
+
 ## Export and templates
 
 - **PNG** reuses the on-screen `Renderer` on an off-screen canvas, always with the light theme
