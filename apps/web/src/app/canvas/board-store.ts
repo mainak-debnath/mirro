@@ -6,6 +6,12 @@ import {
   type BoardObject,
   type CreateObjectInput,
   type PatchObjectInput,
+  canUndoAiRun,
+  getAiRunsMap,
+  listAiRuns,
+  recordAiRun,
+  undoAiRun,
+  type AiRun,
 } from '@mirro/shared';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { WebsocketProvider } from 'y-websocket';
@@ -82,6 +88,7 @@ export class BoardStore {
     this.undoManager.on('stack-item-popped', () => this.emit());
 
     this.objectsMap.observeDeep((events) => this.applyEvents(events));
+    getAiRunsMap(this.doc).observe(() => this.emit());
 
     this.persistence = new IndexeddbPersistence(`mirro-board-${options.boardId}`, this.doc);
     void this.persistence.whenSynced.then(() => {
@@ -200,6 +207,31 @@ export class BoardStore {
     this.transact(() => {
       for (const id of doomed) deleteObject(this.doc, id, this.localOrigin);
     });
+  }
+
+  // ---- AI results that anyone can take back ---------------------------------
+
+  /** Notes that an AI result was put on the board, so any editor can undo it. */
+  recordAiRun(run: AiRun): void {
+    recordAiRun(this.doc, run, this.localOrigin);
+  }
+
+  /** The newest AI result that is recent and still on the board, if any. */
+  latestUndoableAiRun(maxAgeMs: number, now = Date.now()): AiRun | null {
+    const runs = listAiRuns(this.doc);
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const run = runs[i]!;
+      if (now - run.at <= maxAgeMs && canUndoAiRun(this.doc, run)) return run;
+    }
+    return null;
+  }
+
+  /** Takes an AI result off the board, whoever asked for it. Ctrl+Z brings it back. */
+  undoAiRun(run: AiRun): boolean {
+    this.undoManager.stopCapturing();
+    const done = undoAiRun(this.doc, run, this.localOrigin);
+    this.undoManager.stopCapturing();
+    return done;
   }
 
   // ---- undo / redo ---------------------------------------------------------

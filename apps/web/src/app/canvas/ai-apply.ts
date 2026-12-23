@@ -17,6 +17,9 @@ import type { BoardStore } from './board-store';
  * after it, so the whole result is a single step: one Ctrl+Z removes it. It is an ordinary
  * edit by the person who asked, so it syncs to everyone like anything they draw.
  *
+ * What it added and where it moved things from is also written into the board
+ * (see `recordAiRun`), so any other editor can take the result back, not only the asker.
+ *
  * Returns the ids of the objects that were added or moved, so they can be selected.
  */
 export function applyAiResult(
@@ -24,9 +27,12 @@ export function applyAiResult(
   job: AiJob,
   origin: Point,
   existing: readonly Rect[] = [],
+  by = '',
 ): string[] {
   if (!job.result) return [];
   const touched: string[] = [];
+  // Copies: the store updates its own objects in place as the result is written.
+  const before = new Map(store.objects().map((o) => [o.id, { ...o }]));
 
   store.stopCapturing();
   store.transact(() => {
@@ -57,7 +63,26 @@ export function applyAiResult(
     }
   });
   store.stopCapturing();
+  recordWhatChanged(store, job, by, touched, before);
   return touched;
+}
+
+/** Notes down what the result added and moved, so it can be undone by anyone. */
+function recordWhatChanged(
+  store: BoardStore,
+  job: AiJob,
+  by: string,
+  touched: readonly string[],
+  before: ReadonlyMap<string, BoardObject>,
+): void {
+  const created = touched.filter((id) => !before.has(id));
+  if (created.length === 0) return;
+  const moved = touched.flatMap((id) => {
+    const old = before.get(id);
+    if (!old) return [];
+    return [{ id, x: old.x, y: old.y, ...(old.parentId ? { parentId: old.parentId } : {}) }];
+  });
+  store.recordAiRun({ id: job.id, kind: job.kind, by, at: Date.now(), created, moved });
 }
 
 /** Where the notes were, so the new frames appear where the user was already looking. */
