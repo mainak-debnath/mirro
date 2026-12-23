@@ -582,8 +582,8 @@
     }
 
     <ul class="thread">
-      @for (comment of visibleComments(); track comment.id) {
-      <li [class.resolved]="comment.resolvedAt">
+      @for (thread of commentThreads(); track thread.first.id) { @let comment = thread.first;
+      <li [class.resolved]="comment.resolvedAt" data-testid="comment-thread">
         <div class="meta">
           <span class="avatar sm">{{ comment.authorName.charAt(0).toUpperCase() }}</span>
           <b>{{ comment.authorName }}</b>
@@ -599,6 +599,9 @@
           @if (comment.objectId) {
           <button type="button" (click)="showCommentTarget(comment)">Show object</button>
           } @if (canComment()) {
+          <button type="button" (click)="startReply(comment)" data-testid="comment-reply">
+            Reply
+          </button>
           <button type="button" (click)="toggleResolved(comment)">
             {{ comment.resolvedAt ? 'Reopen' : 'Resolve' }}
           </button>
@@ -606,6 +609,32 @@
           <button type="button" (click)="deleteComment(comment)">Delete</button>
           }
         </div>
+        @if (thread.replies.length > 0) {
+        <ul class="replies">
+          @for (reply of thread.replies; track reply.id) {
+          <li>
+            <div class="meta">
+              <span class="avatar sm">{{ reply.authorName.charAt(0).toUpperCase() }}</span>
+              <b>{{ reply.authorName }}</b>
+              <time>{{ reply.createdAt | date: 'MMM d, h:mm a' }}</time>
+            </div>
+            <p class="body">
+              @for (part of commentParts(reply.body); track $index) { @if (part.mention) {<span
+                class="mention"
+                >{{ part.text }}</span
+              >} @else {{{ part.text }}} }
+            </p>
+            <div class="tools">
+              @if (canComment()) {
+              <button type="button" (click)="startReply(comment)">Reply</button>
+              } @if (canDeleteComment(reply)) {
+              <button type="button" (click)="deleteComment(reply)">Delete</button>
+              }
+            </div>
+          </li>
+          }
+        </ul>
+        }
       </li>
       } @empty {
       <li class="empty-note">No comments yet.</li>
@@ -614,7 +643,12 @@
 
     @if (canComment()) {
     <form class="composer" (ngSubmit)="postComment()">
-      @if (mentionChoices().length > 0) {
+      @if (replyingTo(); as target) {
+      <div class="replying" data-testid="replying-to">
+        <span>Replying to <b>{{ target.authorName }}</b></span>
+        <button type="button" (click)="cancelReply()" aria-label="Cancel reply">Cancel</button>
+      </div>
+      } @if (mentionChoices().length > 0) {
       <ul class="mentions" role="listbox">
         @for (member of mentionChoices(); track member.userId) {
         <li>
@@ -628,7 +662,7 @@
         name="draft"
         rows="3"
         maxlength="2000"
-        [placeholder]="commentScope() === 'object' && selectedId() ? 'Comment on this object… use @ to mention' : 'Comment on the board… use @ to mention'"
+        [placeholder]="replyingTo() ? 'Write a reply… use @ to mention' : commentScope() === 'object' && selectedId() ? 'Comment on this object… use @ to mention' : 'Comment on the board… use @ to mention'"
         [ngModel]="commentDraft()"
         (ngModelChange)="commentDraft.set($event)"
         (keydown.control.enter)="postComment()"
@@ -639,7 +673,7 @@
         type="submit"
         [disabled]="commentBusy() || !commentDraft().trim()"
       >
-        Comment
+        {{ replyingTo() ? 'Reply' : 'Comment' }}
       </button>
     </form>
     } @else {

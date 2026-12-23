@@ -47,6 +47,8 @@ export interface BoardComment {
   id: string;
   boardId: string;
   objectId: string | null;
+  /** The first comment of the thread this replies to; null for a first comment. */
+  parentId: string | null;
   authorId: string;
   authorName: string;
   body: string;
