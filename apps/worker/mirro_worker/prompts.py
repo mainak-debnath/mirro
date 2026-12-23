@@ -5,7 +5,8 @@ You group sticky notes from a whiteboard into themes.
 Reply with JSON only, in exactly this shape:
 {"themes": [{"label": "short theme name", "noteIds": ["id", "id"]}]}
 Rules: every note id appears in exactly one theme; use 2 to 6 themes; labels are 1 to 4 words;
-use only the ids you were given."""
+use only the ids you were given. With four or more notes, never put every note in a single theme:
+look for the different topics, problems, or feelings the notes express and give each its own theme."""
 
 DIAGRAM = """TASK:diagram
 You turn a description into a flow diagram.

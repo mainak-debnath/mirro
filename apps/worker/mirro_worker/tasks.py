@@ -26,11 +26,16 @@ def _ask(provider: Provider, system: str, payload: dict, check: Callable[[dict],
 
 def run_job(kind: str, data: dict, provider: Provider, report: Report, pause: Callable[[], None] = lambda: None) -> dict:
     """Do one job and return its result. `report(progress, message)` keeps the user informed."""
+    fallback_check = None
     if kind == "cluster":
         system = prompts.CLUSTER
         payload = {"notes": data["notes"]}
         ids = [n["id"] for n in data["notes"]]
-        check = lambda answer: validation.validate_cluster(answer, ids)  # noqa: E731
+        # With four or more notes, "everything is one theme" is not an answer. The model is asked
+        # again; the built-in fallback may still return a single theme, so it is held to less.
+        wanted = 2 if len(ids) >= 4 else 1
+        check = lambda answer: validation.validate_cluster(answer, ids, wanted)  # noqa: E731
+        fallback_check = lambda answer: validation.validate_cluster(answer, ids)  # noqa: E731
         reading, thinking = f"Reading {len(ids)} notes", "Finding themes"
     elif kind == "diagram":
         system, payload = prompts.DIAGRAM, {"prompt": data["prompt"]}
@@ -61,7 +66,7 @@ def run_job(kind: str, data: dict, provider: Provider, report: Report, pause: Ca
         log.warning("%s failed for a %s job: %s", provider.name, kind, problem)
         # The server accepts at most 200 characters of progress text.
         report(60, f"{provider.name} did not help ({problem}); using the built-in facilitator"[:200])
-        result = _ask(MockProvider(), system, payload, check)
+        result = _ask(MockProvider(), system, payload, fallback_check or check)
     pause()
     report(85, "Checking the answer")
     return result

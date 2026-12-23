@@ -31,6 +31,19 @@ class ClusterTests(unittest.TestCase):
             v.validate_cluster({"themes": [{"label": "", "noteIds": ["x"]}]}, ["1"])
 
 
+    def test_a_single_theme_is_rejected_when_two_are_wanted(self):
+        data = {"themes": [{"label": "Ideas", "noteIds": ["1", "2", "3", "4"]}]}
+        with self.assertRaises(v.InvalidAnswer) as caught:
+            v.validate_cluster(data, ["1", "2", "3", "4"], min_themes=2)
+        self.assertIn("at least 2 themes", str(caught.exception))
+        self.assertEqual(len(v.validate_cluster(data, ["1", "2", "3", "4"])["themes"]), 1)
+
+    def test_a_forgotten_note_does_not_turn_one_theme_into_two(self):
+        data = {"themes": [{"label": "Ideas", "noteIds": ["1", "2", "3"]}]}
+        with self.assertRaises(v.InvalidAnswer):
+            v.validate_cluster(data, ["1", "2", "3", "4"], min_themes=2)
+
+
 class DiagramTests(unittest.TestCase):
     def test_removes_edges_to_unknown_nodes_and_fixes_shapes(self):
         data = {
