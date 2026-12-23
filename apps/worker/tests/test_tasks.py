@@ -66,3 +66,36 @@ class RunJobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+DESIGN = {
+    "nodes": [
+        {"id": "a", "type": "rect", "text": "Web app"},
+        {"id": "b", "type": "rect", "text": "API server"},
+        {"id": "c", "type": "ellipse", "text": "Postgres database"},
+        {"id": "d", "type": "rect", "text": "Send email"},
+    ],
+    "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}, {"from": "b", "to": "d"}],
+}
+
+
+class CritiqueTests(unittest.TestCase):
+    def test_built_in_review_finds_classic_gaps_and_points_at_the_box(self):
+        result = run_job("critique", DESIGN, MockProvider(), lambda p, m: None)
+        by_text = " ".join(c["text"] for c in result["comments"])
+        self.assertIn("cache", by_text)
+        self.assertIn("queue", by_text)
+        self.assertIn("monitoring", by_text)
+        database_comment = next(c for c in result["comments"] if "cache" in c["text"])
+        self.assertEqual(database_comment["objectId"], "c")
+        self.assertLessEqual(len(result["comments"]), 6)
+
+    def test_unknown_ids_from_a_model_become_board_level_comments(self):
+        answer = json.dumps({"comments": [{"objectId": "ghost", "text": "Add a cache."}, {"objectId": "c", "text": "Add a replica."}]})
+        result = run_job("critique", DESIGN, Scripted(answer), lambda p, m: None)
+        self.assertEqual([c["objectId"] for c in result["comments"]], [None, "c"])
+
+    def test_a_model_that_fails_twice_falls_back_to_the_built_in_review(self):
+        model = Scripted("nope", "still nope")
+        result = run_job("critique", DESIGN, model, lambda p, m: None)
+        self.assertTrue(result["comments"])

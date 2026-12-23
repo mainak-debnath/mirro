@@ -40,6 +40,12 @@ def run_job(kind: str, data: dict, provider: Provider, report: Report, pause: Ca
         system, payload = prompts.SUMMARY, {"items": data["items"]}
         check = validation.validate_summary
         reading, thinking = f"Reading {len(data['items'])} items", "Writing the summary"
+    elif kind == "critique":
+        system = prompts.CRITIQUE
+        payload = {"nodes": data["nodes"], "edges": data["edges"]}
+        ids = [n["id"] for n in data["nodes"]]
+        check = lambda answer: validation.validate_critique(answer, ids)  # noqa: E731
+        reading, thinking = f"Reading {len(ids)} shapes and {len(data['edges'])} arrows", "Reviewing the design"
     else:
         raise ValueError(f"unknown job kind {kind!r}")
 

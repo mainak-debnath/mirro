@@ -113,6 +113,19 @@
             <b>Summarise the board</b>
             <span>Key points and action items, placed on the canvas</span>
           </button>
+          <button
+            type="button"
+            class="ai-item"
+            [disabled]="aiBusy() || !hasContent()"
+            (click)="runAi('critique')"
+            data-testid="ai-critique"
+          >
+            <b>Critique my design</b>
+            <span>
+              {{ selectedAllIds().length >= 2 ? 'Review the ' + selectedAllIds().length + ' selected
+              objects' : 'Review the whole board' }}, with comments on weak spots
+            </span>
+          </button>
         </div>
         }
       </div>
@@ -617,7 +630,7 @@
     <span class="ai-text">
       <b
         >{{ job.kind === 'cluster' ? 'Grouping notes' : job.kind === 'diagram' ? 'Drawing diagram' :
-        'Summarising' }}</b
+        job.kind === 'critique' ? 'Reviewing design' : 'Summarising' }}</b
       >
       <small>{{ job.message }}</small>
     </span>

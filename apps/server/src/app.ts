@@ -99,13 +99,20 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   const versionService = new BoardVersionService(new BoardVersionsRepository(db), rooms, access);
   app.register(versionRoutes({ versionService, authenticate }), { prefix: '/api/boards' });
 
-  const commentService = new CommentService(new CommentsRepository(db), boards, access);
+  const commentsRepository = new CommentsRepository(db);
+  const commentService = new CommentService(commentsRepository, boards, access);
   app.register(commentRoutes({ commentService, authenticate }), { prefix: '/api/boards' });
   app.register(notificationRoutes({ commentService, authenticate }), {
     prefix: '/api/notifications',
   });
 
-  const aiService = new AiService(new AiJobsRepository(db), rooms, access, versionService);
+  const aiService = new AiService(
+    new AiJobsRepository(db),
+    rooms,
+    access,
+    versionService,
+    commentsRepository,
+  );
   app.register(aiRoutes({ aiService, authenticate }), { prefix: '/api/boards' });
   app.register(aiWorkerRoutes({ aiService, workerSecret: config.WORKER_SECRET }), {
     prefix: '/api/internal/ai',

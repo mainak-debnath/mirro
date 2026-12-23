@@ -43,6 +43,8 @@ export function applyAiResult(
           ),
         );
         break;
+      case 'critique':
+        break; // written as comments by the server, nothing to draw
       case 'summary':
         touched.push(
           ...applySummary(

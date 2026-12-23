@@ -33,6 +33,8 @@ class MockProvider:
             return json.dumps(heuristics.diagram(data["prompt"]))
         if task == "summary":
             return json.dumps(heuristics.summarize(data["items"]))
+        if task == "critique":
+            return json.dumps(heuristics.critique(data["nodes"], data["edges"]))
         raise ProviderError(f"mock model does not know task {task!r}")
 
 

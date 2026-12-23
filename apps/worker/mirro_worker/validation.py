@@ -88,3 +88,23 @@ def validate_summary(data: dict) -> dict:
     items_in = data.get("actionItems", [])
     items = [_text(i, 200) for i in items_in] if isinstance(items_in, list) else []
     return {"summary": summary, "actionItems": [i for i in items if i][:12]}
+
+
+def validate_critique(data: dict, node_ids: list[str]) -> dict:
+    comments_in = data.get("comments")
+    if not isinstance(comments_in, list) or not comments_in:
+        raise InvalidAnswer('"comments" must be a non-empty list')
+    valid = set(node_ids)
+    comments = []
+    for item in comments_in:
+        if not isinstance(item, dict):
+            continue
+        text = _text(item.get("text"), 400)
+        if not text:
+            continue
+        object_id = item.get("objectId")
+        # An unknown id means the comment is about the design as a whole.
+        comments.append({"objectId": object_id if isinstance(object_id, str) and object_id in valid else None, "text": text})
+    if not comments:
+        raise InvalidAnswer("No comment had any text")
+    return {"comments": comments[:8]}

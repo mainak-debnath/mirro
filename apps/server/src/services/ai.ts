@@ -4,14 +4,20 @@ import {
   type AiJob,
   type BoardObject,
   type CreateAiJobInput,
+  type CritiqueResult,
 } from '@mirro/shared';
 import { AppError } from '../errors.js';
 import type { RoomManager } from '../realtime/room-manager.js';
 import type { AiJobRecord, AiJobsRepository, ClaimedJob } from '../repositories/ai-jobs.js';
+import type { CommentsRepository } from '../repositories/comments.js';
 import type { BoardAccessService } from './board-access.js';
 import type { BoardVersionService } from './board-versions.js';
 
+/** The account that authors critique comments; created by migration 008. */
+export const FACILITATOR_ID = '00000000-0000-4000-8000-00000000fac1';
+
 const MAX_ACTIVE_PER_BOARD = 3;
+const MAX_CRITIQUE_NODES = 80;
 const MAX_SUMMARY_ITEMS = 300;
 const TEXT_TYPES = new Set(['sticky', 'text', 'rect', 'ellipse', 'frame']);
 
@@ -40,6 +46,7 @@ export class AiService {
     private readonly rooms: RoomManager,
     private readonly access: BoardAccessService,
     private readonly versions: BoardVersionService,
+    private readonly comments: CommentsRepository,
   ) {}
 
   // ---- called by signed-in users ------------------------------------------------
@@ -94,6 +101,7 @@ export class AiService {
     if (!(await this.jobs.complete(jobId, parsed.data))) {
       throw AppError.conflict('Job is not running');
     }
+    if (job.kind === 'critique') await this.postCritique(job, parsed.data as CritiqueResult);
   }
 
   async fail(jobId: string, error: string): Promise<void> {
@@ -125,6 +133,23 @@ export class AiService {
       }
       case 'diagram':
         return { prompt: request.prompt };
+      case 'critique': {
+        const wanted = request.objectIds?.length ? new Set(request.objectIds) : null;
+        const inScope = objects.filter((o) => !wanted || wanted.has(o.id));
+        const nodes = inScope
+          .filter((o) => o.type !== 'connector' && o.type !== 'frame' && o.text.trim())
+          .slice(0, MAX_CRITIQUE_NODES)
+          .map((o) => ({ id: o.id, type: o.type, text: o.text.trim().slice(0, 120) }));
+        if (nodes.length < 2) {
+          throw AppError.badRequest('Add at least two labelled shapes to get a design review');
+        }
+        const ids = new Set(nodes.map((n) => n.id));
+        const edges = inScope
+          .filter((o) => o.type === 'connector' && o.fromId && o.toId)
+          .filter((o) => ids.has(o.fromId!) && ids.has(o.toId!))
+          .map((o) => ({ from: o.fromId!, to: o.toId! }));
+        return { nodes, edges };
+      }
       case 'summary': {
         const items = objects
           .filter((o) => TEXT_TYPES.has(o.type) && o.text.trim())
@@ -134,6 +159,23 @@ export class AiService {
           throw AppError.badRequest('There is nothing on the board to summarise');
         return { items };
       }
+    }
+  }
+
+  /**
+   * Writes a review as ordinary comments from the facilitator account. Comments that point
+   * at a shape that no longer exists are kept, but become comments on the whole board.
+   */
+  private async postCritique(job: AiJobRecord, result: CritiqueResult): Promise<void> {
+    const known = new Set((await this.boardObjects(job.boardId)).map((o) => o.id));
+    for (const item of result.comments) {
+      const objectId = item.objectId && known.has(item.objectId) ? item.objectId : null;
+      await this.comments.create({
+        boardId: job.boardId,
+        objectId,
+        authorId: FACILITATOR_ID,
+        body: item.text,
+      });
     }
   }
 
