@@ -24,7 +24,7 @@ export class RoomManager {
     options: RoomManagerOptions = {},
   ) {
     this.idleMs = options.idleMs ?? 5 * 60_000;
-    this.maxIdleRooms = options.maxIdleRooms ?? 30;
+    this.maxIdleRooms = options.maxIdleRooms ?? 10;
     this.roomOptions = {
       compactEvery: options.compactEvery ?? 100,
       onError: options.onError ?? ((error) => console.error('room persistence failed', error)),
