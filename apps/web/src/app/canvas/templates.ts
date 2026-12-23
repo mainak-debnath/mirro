@@ -143,12 +143,48 @@ const userFlow: BoardTemplate = {
   ],
 };
 
+/** Five stages across, with what the person does, thinks and feels at each one. */
+const userJourney: BoardTemplate = (() => {
+  const stages = ['Discover', 'Sign up', 'First use', 'Getting value', 'Come back'];
+  const rows = [
+    { id: 'does', label: 'Doing', color: YELLOW, hint: 'What does the person do?' },
+    { id: 'thinks', label: 'Thinking', color: BLUE, hint: 'What are they asking themselves?' },
+    { id: 'feels', label: 'Feeling', color: PINK, hint: 'Happy, stuck, annoyed?' },
+  ];
+  const colW = 240;
+  const pieces: TemplatePiece[] = [];
+  stages.forEach((stage, c) => {
+    pieces.push(frame(`stage${c}`, c * colW, 0, colW - 20, 700, stage));
+    rows.forEach((row, r) => {
+      pieces.push(
+        note(
+          `${row.id}${c}`,
+          `stage${c}`,
+          c * colW + 25,
+          60 + r * 210,
+          c === 0 ? row.hint : '',
+          row.color,
+        ),
+      );
+    });
+  });
+  const links = stages.slice(1).map((_, c) => ({ from: `stage${c}`, to: `stage${c + 1}` }));
+  return {
+    id: 'journey',
+    name: 'User journey',
+    description: 'Stages from discovery to coming back, with doing, thinking and feeling rows.',
+    pieces,
+    links,
+  };
+})();
+
 export const TEMPLATES: readonly BoardTemplate[] = [
   retrospective,
   kanban,
   swot,
   brainstorm,
   userFlow,
+  userJourney,
 ];
 
 export const templateById = (id: string | null | undefined): BoardTemplate | undefined =>

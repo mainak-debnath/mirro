@@ -27,8 +27,8 @@ takes about a minute to wake up).
 - **Voice notes:** click the microphone in the tool dock and speak; each phrase becomes a sticky
   note. Works in every modern browser when a transcription key is configured (audio then goes to
   AssemblyAI); otherwise it uses the browser's own speech recognition where it exists.
-- **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm and
-  User flow starters.
+- **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm,
+  User flow and User journey starters.
 - Light and dark themes.
 
 ## How it is built
