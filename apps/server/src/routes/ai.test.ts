@@ -207,3 +207,69 @@ describe('a job from request to result', () => {
     expect(job.result.themes[0].noteIds.sort()).toEqual([a, b].sort());
   });
 });
+
+describe('design critique', () => {
+  const shape = async (type: 'rect' | 'ellipse', text: string) =>
+    (
+      await api('POST', `/api/boards/${s.board_id}/objects`, s.editor_token, {
+        type,
+        x: 0,
+        y: 0,
+        w: 120,
+        h: 60,
+        text,
+      })
+    ).json().id as string;
+
+  it('sends shapes and connections to the worker and posts the answer as comments', async () => {
+    const web = await shape('rect', 'Web app');
+    const db = await shape('ellipse', 'Database');
+    await api('POST', `/api/boards/${s.board_id}/objects`, s.editor_token, {
+      type: 'connector',
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 10,
+      fromId: web,
+      toId: db,
+    });
+
+    const created = await api('POST', jobs(), s.editor_token, { kind: 'critique' });
+    expect(created.statusCode).toBe(202);
+
+    const claimed = (await api('POST', '/api/internal/ai/claim', undefined, {}, worker)).json().job;
+    expect(claimed.input.nodes.map((n: { text: string }) => n.text).sort()).toEqual([
+      'Database',
+      'Web app',
+    ]);
+    expect(claimed.input.edges).toEqual([{ from: web, to: db }]);
+
+    const done = await api(
+      'POST',
+      `/api/internal/ai/jobs/${claimed.id}/complete`,
+      undefined,
+      {
+        result: {
+          comments: [
+            { objectId: db, text: 'Single database: add a replica.' },
+            { objectId: 'deleted-shape', text: 'No caching layer.' },
+          ],
+        },
+      },
+      worker,
+    );
+    expect(done.statusCode).toBe(204);
+
+    const comments = (await api('GET', `/api/boards/${s.board_id}/comments`, s.viewer_token)).json()
+      .comments;
+    expect(comments).toHaveLength(2);
+    expect(comments[0]).toMatchObject({ objectId: db, authorName: 'Mirro facilitator' });
+    expect(comments[1]).toMatchObject({ objectId: null, body: 'No caching layer.' });
+  });
+
+  it('asks for more content when there is nothing to review', async () => {
+    await shape('rect', 'Only one');
+    const res = await api('POST', jobs(), s.editor_token, { kind: 'critique' });
+    expect(res.statusCode).toBe(400);
+  });
+});

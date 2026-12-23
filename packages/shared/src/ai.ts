@@ -9,7 +9,7 @@ import { z } from 'zod';
  * local edit, so the change syncs to everyone and Ctrl+Z reverses it.
  */
 
-export const AI_KINDS = ['cluster', 'diagram', 'summary'] as const;
+export const AI_KINDS = ['cluster', 'diagram', 'summary', 'critique'] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 export const aiKindSchema = z.enum(AI_KINDS);
 
@@ -22,6 +22,11 @@ export const createAiJobSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cluster'), objectIds: z.array(z.string().max(64)).min(2).max(150) }),
   z.object({ kind: z.literal('diagram'), prompt: z.string().trim().min(3).max(1500) }),
   z.object({ kind: z.literal('summary') }),
+  /** Review a diagram. With no ids the whole board is reviewed. */
+  z.object({
+    kind: z.literal('critique'),
+    objectIds: z.array(z.string().max(64)).max(300).optional(),
+  }),
 ]);
 export type CreateAiJobInput = z.infer<typeof createAiJobSchema>;
 
@@ -33,6 +38,11 @@ export const clusterInputSchema = z.object({
 export const diagramInputSchema = z.object({ prompt: z.string() });
 export const summaryInputSchema = z.object({
   items: z.array(z.object({ type: z.string(), text: z.string() })),
+});
+
+export const critiqueInputSchema = z.object({
+  nodes: z.array(z.object({ id: z.string(), type: z.string(), text: z.string() })).min(2),
+  edges: z.array(z.object({ from: z.string(), to: z.string() })),
 });
 
 // ---- what the worker returns -------------------------------------------------
@@ -76,13 +86,32 @@ export const summaryResultSchema = z.object({
 });
 export type SummaryResult = z.infer<typeof summaryResultSchema>;
 
+/**
+ * A design review: short, specific comments. `objectId` ties a comment to one shape;
+ * without it the comment is about the design as a whole. The server turns each one into
+ * a normal board comment written by the facilitator.
+ */
+export const critiqueResultSchema = z.object({
+  comments: z
+    .array(
+      z.object({
+        objectId: z.string().max(64).nullish(),
+        text: z.string().trim().min(1).max(400),
+      }),
+    )
+    .min(1)
+    .max(8),
+});
+export type CritiqueResult = z.infer<typeof critiqueResultSchema>;
+
 export const RESULT_SCHEMAS = {
   cluster: clusterResultSchema,
   diagram: diagramResultSchema,
   summary: summaryResultSchema,
+  critique: critiqueResultSchema,
 } as const;
 
-export type AiResult = ClusterResult | DiagramResult | SummaryResult;
+export type AiResult = ClusterResult | DiagramResult | SummaryResult | CritiqueResult;
 
 /** A job as the browser sees it. `result` is present once the job is done. */
 export interface AiJob {
