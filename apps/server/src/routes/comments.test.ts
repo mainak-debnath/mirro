@@ -68,6 +68,66 @@ describe('comments', () => {
     expect(owner.unread).toBe(0);
   });
 
+  it('keeps replies in the thread of the first comment, on the same object', async () => {
+    const first = (await post(s.owner_token, 'Is this the right layout?', 'obj-9')).json().comment;
+    const reply = await api('POST', comments(), s.editor_token, {
+      body: 'Yes, ship it',
+      parentId: first.id,
+    });
+    expect(reply.statusCode).toBe(201);
+    expect(reply.json().comment).toMatchObject({ parentId: first.id, objectId: 'obj-9' });
+
+    // Replying to a reply lands in the same thread, not a deeper one.
+    const deeper = await api('POST', comments(), s.commenter_token, {
+      body: 'Agreed',
+      parentId: reply.json().comment.id,
+    });
+    expect(deeper.json().comment.parentId).toBe(first.id);
+
+    const list = (await api('GET', comments(), s.viewer_token)).json().comments;
+    expect(list.map((c: { parentId: string | null }) => c.parentId)).toEqual([
+      null,
+      first.id,
+      first.id,
+    ]);
+  });
+
+  it('rejects a reply to a comment that does not exist, and to a viewer who cannot write', async () => {
+    const first = (await post(s.owner_token, 'Question')).json().comment;
+    const missing = await api('POST', comments(), s.editor_token, {
+      body: 'x',
+      parentId: '00000000-0000-4000-8000-000000000123',
+    });
+    expect(missing.statusCode).toBe(404);
+    const bad = await api('POST', comments(), s.editor_token, { body: 'x', parentId: 'nope' });
+    expect(bad.statusCode).toBe(400);
+    const viewer = await api('POST', comments(), s.viewer_token, { body: 'x', parentId: first.id });
+    expect(viewer.statusCode).toBe(403);
+  });
+
+  it('tells the thread, and only the thread, about a reply', async () => {
+    const first = (await post(s.owner_token, 'Thread A', 'obj-1')).json().comment;
+    await post(s.commenter_token, 'Other talk on the same object', 'obj-1');
+    await api('POST', comments(), s.editor_token, { body: 'Reply to A', parentId: first.id });
+
+    // The owner started the thread, so hears about the reply (and about the other comment on the object).
+    const owner = (await api('GET', '/api/notifications', s.owner_token)).json();
+    expect(owner.notifications.map((n: { snippet: string }) => n.snippet).sort()).toEqual([
+      'Other talk on the same object',
+      'Reply to A',
+    ]);
+    // The commenter is not in thread A, so a reply there is not for them.
+    const commenter = (await api('GET', '/api/notifications', s.commenter_token)).json();
+    expect(commenter.unread).toBe(0);
+  });
+
+  it('removes the replies with their first comment', async () => {
+    const first = (await post(s.owner_token, 'Thread')).json().comment;
+    await api('POST', comments(), s.editor_token, { body: 'Reply', parentId: first.id });
+    expect((await api('DELETE', `${comments()}/${first.id}`, s.owner_token)).statusCode).toBe(204);
+    expect((await api('GET', comments(), s.owner_token)).json().comments).toEqual([]);
+  });
+
   it('marks notifications read', async () => {
     await post(s.editor_token, '@Eval viewer ping');
     await api('POST', '/api/notifications/read', s.viewer_token);

@@ -30,6 +30,7 @@ import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/b
 import { applyAiResult } from '../../canvas/ai-apply';
 import { FILL_COLORS as NOTE_COLORS } from '../../canvas/palette';
 import { VoiceNotes, findRecognition, type VoiceHandlers } from '../../canvas/voice';
+import { groupThreads } from './comment-threads';
 import { FIRST_WORDS_MS, IdleStop, PAUSE_MS } from '../../canvas/voice-idle';
 import {
   StreamingVoice,
@@ -192,11 +193,20 @@ export class BoardPage implements OnDestroy {
     const id = this.selectedId();
     return this.commentScope() === 'object' && id ? all.filter((c) => c.objectId === id) : all;
   });
-  readonly openCommentCount = computed(() => this.comments().filter((c) => !c.resolvedAt).length);
+  /** First comments with their replies underneath, oldest first. */
+  readonly commentThreads = computed(() => groupThreads(this.visibleComments()));
+  /** Open threads: replies belong to their first comment and are not counted again. */
+  readonly openCommentCount = computed(
+    () => this.comments().filter((c) => !c.parentId && !c.resolvedAt).length,
+  );
   readonly selectedCommentCount = computed(() => {
     const id = this.selectedId();
-    return id ? this.comments().filter((c) => c.objectId === id && !c.resolvedAt).length : 0;
+    return id
+      ? this.comments().filter((c) => !c.parentId && c.objectId === id && !c.resolvedAt).length
+      : 0;
   });
+  /** The comment being answered; the next post becomes a reply to it. */
+  readonly replyingTo = signal<BoardComment | null>(null);
   /** People matching the @text being typed at the end of the draft. */
   readonly mentionChoices = computed(() => {
     const match = /@([^@\n]*)$/.exec(this.commentDraft());
@@ -669,6 +679,9 @@ export class BoardPage implements OnDestroy {
   async loadComments(): Promise<void> {
     try {
       this.comments.set((await firstValueFrom(this.api.listComments(this.boardId()))).comments);
+      const answering = this.replyingTo();
+      if (answering && !this.comments().some((c) => c.id === answering.id))
+        this.replyingTo.set(null);
     } catch {
       // The next poll will try again.
     }
@@ -679,15 +692,25 @@ export class BoardPage implements OnDestroy {
     if (!body || this.commentBusy()) return;
     this.commentBusy.set(true);
     try {
+      const reply = this.replyingTo();
       const objectId = this.commentScope() === 'object' ? this.selectedId() : null;
-      await firstValueFrom(this.api.addComment(this.boardId(), body, objectId));
+      await firstValueFrom(this.api.addComment(this.boardId(), body, objectId, reply?.id));
       this.commentDraft.set('');
+      this.replyingTo.set(null);
       await this.loadComments();
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {
       this.commentBusy.set(false);
     }
+  }
+
+  startReply(comment: BoardComment): void {
+    this.replyingTo.set(comment);
+  }
+
+  cancelReply(): void {
+    this.replyingTo.set(null);
   }
 
   async toggleResolved(comment: BoardComment): Promise<void> {
@@ -706,6 +729,7 @@ export class BoardPage implements OnDestroy {
   }
 
   async deleteComment(comment: BoardComment): Promise<void> {
+    if (this.replyingTo()?.id === comment.id) this.replyingTo.set(null);
     try {
       await firstValueFrom(this.api.deleteComment(this.boardId(), comment.id));
       await this.loadComments();

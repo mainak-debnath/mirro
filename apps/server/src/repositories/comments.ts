@@ -4,6 +4,8 @@ export interface CommentRecord {
   id: string;
   boardId: string;
   objectId: string | null;
+  /** The first comment of the thread this is a reply to; null for a first comment. */
+  parentId: string | null;
   authorId: string;
   authorName: string;
   body: string;
@@ -30,6 +32,7 @@ interface CommentRow {
   id: string;
   board_id: string;
   object_id: string | null;
+  parent_id: string | null;
   author_id: string;
   author_name: string;
   body: string;
@@ -43,6 +46,7 @@ const toComment = (row: CommentRow): CommentRecord => ({
   id: row.id,
   boardId: row.board_id,
   objectId: row.object_id,
+  parentId: row.parent_id,
   authorId: row.author_id,
   authorName: row.author_name,
   body: row.body,
@@ -50,7 +54,7 @@ const toComment = (row: CommentRow): CommentRecord => ({
   resolvedAt: row.resolved_at ? iso(row.resolved_at) : null,
 });
 
-const COMMENT_SELECT = `SELECT c.id, c.board_id, c.object_id, c.author_id, u.display_name AS author_name,
+const COMMENT_SELECT = `SELECT c.id, c.board_id, c.object_id, c.parent_id, c.author_id, u.display_name AS author_name,
        c.body, c.created_at, c.resolved_at
   FROM comments c JOIN users u ON u.id = c.author_id`;
 
@@ -60,12 +64,14 @@ export class CommentsRepository {
   async create(input: {
     boardId: string;
     objectId: string | null;
+    parentId?: string | null;
     authorId: string;
     body: string;
   }): Promise<CommentRecord> {
     const rows = await this.db.query<{ id: string }>(
-      'INSERT INTO comments (board_id, object_id, author_id, body) VALUES ($1, $2, $3, $4) RETURNING id',
-      [input.boardId, input.objectId, input.authorId, input.body],
+      `INSERT INTO comments (board_id, object_id, parent_id, author_id, body)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [input.boardId, input.objectId, input.parentId ?? null, input.authorId, input.body],
     );
     return (await this.find(input.boardId, rows[0]!.id))!;
   }
@@ -103,6 +109,15 @@ export class CommentsRepository {
       `SELECT DISTINCT author_id FROM comments
         WHERE board_id = $1 AND object_id IS NOT DISTINCT FROM $2`,
       [boardId, objectId],
+    );
+    return rows.map((r) => r.author_id);
+  }
+
+  /** The author of a thread's first comment and everyone who has replied to it. */
+  async threadParticipants(rootId: string): Promise<string[]> {
+    const rows = await this.db.query<{ author_id: string }>(
+      'SELECT DISTINCT author_id FROM comments WHERE id = $1 OR parent_id = $1',
+      [rootId],
     );
     return rows.map((r) => r.author_id);
   }

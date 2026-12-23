@@ -31,18 +31,30 @@ export class CommentService {
   async add(
     userId: string,
     boardId: string,
-    input: { objectId?: string | null; body: string },
+    input: { objectId?: string | null; parentId?: string | null; body: string },
   ): Promise<CommentRecord> {
     const { board } = await this.access.require(userId, boardId, 'board:comment');
     const body = input.body.trim();
     if (!body) throw AppError.badRequest('A comment cannot be empty');
     if (body.length > MAX_BODY) throw AppError.badRequest('That comment is too long');
 
-    const objectId = input.objectId || null;
-    const earlier = await this.comments.participants(board.id, objectId);
+    let objectId = input.objectId || null;
+    let parentId: string | null = null;
+    let earlier: string[];
+    if (input.parentId) {
+      // A reply joins the thread of the first comment, and talks about the same object.
+      const parent = await this.comments.find(board.id, input.parentId);
+      if (!parent) throw AppError.notFound('Comment not found');
+      parentId = parent.parentId ?? parent.id;
+      objectId = parent.objectId;
+      earlier = await this.comments.threadParticipants(parentId);
+    } else {
+      earlier = await this.comments.participants(board.id, objectId);
+    }
     const comment = await this.comments.create({
       boardId: board.id,
       objectId,
+      parentId,
       authorId: userId,
       body,
     });
@@ -58,7 +70,7 @@ export class CommentService {
         kind: 'mention',
       });
     }
-    // People already talking on this object hear about new comments too, unless
+    // People already in this thread (or talking on this object) hear about it too, unless
     // they were just mentioned (one notification per person is enough).
     for (const participant of earlier) {
       if (participant === userId || mentionedIds.has(participant)) continue;

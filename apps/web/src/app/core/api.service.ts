@@ -117,10 +117,11 @@ export class ApiService {
     return this.http.get<{ comments: BoardComment[] }>(`/api/boards/${boardId}/comments`);
   }
 
-  addComment(boardId: string, body: string, objectId: string | null) {
+  addComment(boardId: string, body: string, objectId: string | null, parentId?: string) {
     return this.http.post<{ comment: BoardComment }>(`/api/boards/${boardId}/comments`, {
       body,
       objectId,
+      parentId,
     });
   }
 
