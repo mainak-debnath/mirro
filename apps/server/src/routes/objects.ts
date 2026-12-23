@@ -1,6 +1,10 @@
 import { createObjectSchema, patchObjectSchema } from '@mirro/shared';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import type { FastifyPluginAsync, preHandlerAsyncHookHandler } from 'fastify';
 import type { BoardObjectsService } from '../services/board-objects.js';
+
+const gzipAsync = promisify(gzip);
 
 interface Deps {
   objectsService: BoardObjectsService;
@@ -22,6 +26,19 @@ export const objectRoutes =
     app.get<BoardParams>('/:boardId/objects', async (request) => ({
       objects: await objectsService.list(request.user!.id, request.params.boardId),
     }));
+
+    /**
+     * The board's current state as a gzipped Yjs update (see BoardObjectsService.state).
+     * It is compressed here, not left to a proxy, because proxies often skip binary types.
+     */
+    app.get<BoardParams>('/:boardId/state', async (request, reply) => {
+      const state = await objectsService.state(request.user!.id, request.params.boardId);
+      return reply
+        .header('content-type', 'application/octet-stream')
+        .header('content-encoding', 'gzip')
+        .header('cache-control', 'no-store')
+        .send(await gzipAsync(state));
+    });
 
     app.post<BoardParams>('/:boardId/objects', async (request, reply) => {
       const input = createObjectSchema.parse(request.body);

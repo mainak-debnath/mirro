@@ -8,6 +8,7 @@ import {
   type CreateObjectInput,
   type PatchObjectInput,
 } from '@mirro/shared';
+import * as Y from 'yjs';
 import { AppError } from '../errors.js';
 import type { RoomManager } from '../realtime/room-manager.js';
 import type { BoardAccessService } from './board-access.js';
@@ -31,6 +32,16 @@ export class BoardObjectsService {
   async list(userId: string, boardId: string): Promise<BoardObject[]> {
     const doc = await this.docFor(userId, boardId, 'board:read');
     return listObjects(doc);
+  }
+
+  /**
+   * The whole board as one Yjs update, for a browser that is about to open it. Fetching this
+   * over plain HTTP lets a proxy compress it and lets it download while the websocket is still
+   * connecting; the websocket then only has to send what changed in between.
+   */
+  async state(userId: string, boardId: string): Promise<Uint8Array> {
+    const doc = await this.docFor(userId, boardId, 'board:read');
+    return Y.encodeStateAsUpdate(doc);
   }
 
   async create(userId: string, boardId: string, input: CreateObjectInput): Promise<BoardObject> {

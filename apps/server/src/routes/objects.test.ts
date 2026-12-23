@@ -1,4 +1,6 @@
 import { createObject, getObject, listObjects } from '@mirro/shared';
+import { gunzipSync } from 'node:zlib';
+import * as Y from 'yjs';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestSyncClient, waitFor } from '../testing/sync-client.js';
@@ -131,5 +133,50 @@ describe('object endpoints', () => {
     const listed = (await api('GET', url(), session.owner_token)).json().objects;
     expect(listed.map((o: { id: string }) => o.id)).toContain(fromBrowser.id);
     expect(listObjects(browser.doc)).toHaveLength(2);
+  });
+});
+
+describe('GET /api/boards/:id/state', () => {
+  const stateUrl = () => `/api/boards/${session.board_id}/state`;
+
+  it('returns the whole board, gzipped, as an update a fresh document can apply', async () => {
+    for (const text of ['one', 'two', 'three']) {
+      await api('POST', `/api/boards/${session.board_id}/objects`, session.editor_token, {
+        ...sticky,
+        text,
+      });
+    }
+    const res = await api('GET', stateUrl(), session.viewer_token);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-encoding']).toBe('gzip');
+    expect(res.headers['cache-control']).toBe('no-store');
+
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, gunzipSync(res.rawPayload));
+    expect(
+      listObjects(doc)
+        .map((o) => o.text)
+        .sort(),
+    ).toEqual(['one', 'three', 'two']);
+  });
+
+  it('is for people who can read the board, and needs sign-in', async () => {
+    expect((await api('GET', stateUrl())).statusCode).toBe(401);
+    expect((await api('GET', stateUrl(), 'not-a-token')).statusCode).toBe(401);
+    const stranger = await api(
+      'GET',
+      '/api/boards/00000000-0000-4000-8000-000000000000/state',
+      session.owner_token,
+    );
+    expect(stranger.statusCode).toBe(404);
+  });
+
+  it('only sends what the websocket would have, so a client with it has nothing left to download', async () => {
+    await api('POST', `/api/boards/${session.board_id}/objects`, session.editor_token, sticky);
+    const res = await api('GET', stateUrl(), session.owner_token);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, gunzipSync(res.rawPayload));
+    const fresh = await api('GET', `/api/boards/${session.board_id}/objects`, session.owner_token);
+    expect(listObjects(doc)).toHaveLength(fresh.json().objects.length);
   });
 });
