@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { can, type AiJob, type CreateAiJobInput } from '@mirro/shared';
+import { can, type AiJob, type AiRun, type CreateAiJobInput } from '@mirro/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -118,6 +118,9 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
  * The whiteboard screen. Angular only provides the chrome here (toolbar, dialogs, status);
  * the canvas itself is drawn and driven by the framework-independent CanvasController.
  */
+/** How long after it lands an AI result keeps its Undo button. */
+const AI_UNDO_WINDOW_MS = 10 * 60_000;
+
 @Component({
   selector: 'app-board-page',
   imports: [FormsModule, RouterLink, DatePipe, NotificationBell],
@@ -223,6 +226,8 @@ export class BoardPage implements OnDestroy {
   readonly hasContent = signal(false);
   readonly aiPrompt = signal('');
   readonly aiJob = signal<AiJob | null>(null);
+  /** The latest recent AI result on the board, which any editor may take back. */
+  readonly undoableAiRun = signal<AiRun | null>(null);
   readonly aiNotice = signal('');
   /**
    * Voice notes. Preferred: stream the microphone to the transcription service through a token
@@ -639,11 +644,33 @@ export class BoardPage implements OnDestroy {
       return this.dismissAiNoticeSoon(7000);
     }
     if (!store || !controller) return;
-    const touched = applyAiResult(store, job, controller.viewCenter(), controller.contentRects());
+    const touched = applyAiResult(
+      store,
+      job,
+      controller.viewCenter(),
+      controller.contentRects(),
+      this.auth.user()?.displayName ?? 'Someone',
+    );
     controller.selectIds(touched);
     controller.revealObjects(touched);
-    this.aiNotice.set(`Added ${touched.length} objects. Press Ctrl+Z to undo.`);
+    this.aiNotice.set(`Added ${touched.length} objects. Ctrl+Z undoes it, or use Undo AI result.`);
     this.dismissAiNoticeSoon(7000);
+  }
+
+  /** Takes the latest AI result off the board, even when somebody else asked for it. */
+  undoAiResult(): void {
+    const run = this.undoableAiRun();
+    if (!run || !this.store || !this.canEdit()) return;
+    this.store.undoAiRun(run);
+    this.controller?.selectIds([]);
+    this.syncUi();
+  }
+
+  /** Words for the bar: who asked for what. */
+  aiRunLabel(run: AiRun): string {
+    const what =
+      run.kind === 'cluster' ? 'grouping' : run.kind === 'diagram' ? 'diagram' : 'summary';
+    return `AI ${what} added by ${run.by || 'someone'}`;
   }
 
   private dismissAiNoticeSoon(ms: number): void {
@@ -884,6 +911,7 @@ export class BoardPage implements OnDestroy {
       controller.selection.size === 1 ? ([...controller.selection][0] ?? null) : null,
     );
     this.zoomPercent.set(Math.round(controller.view.scale * 100));
+    this.undoableAiRun.set(store.latestUndoableAiRun(AI_UNDO_WINDOW_MS));
     this.canUndo.set(store.canUndo);
     this.canRedo.set(store.canRedo);
     this.peers.set(store.presence());

@@ -708,5 +708,16 @@
   </div>
   } @else if (aiNotice()) {
   <div class="ai-status notice" role="status" data-testid="ai-notice">{{ aiNotice() }}</div>
-  }
+  } @else if (undoableAiRun(); as run) { @if (canEdit()) {
+  <div class="ai-status undo" role="status" data-testid="ai-undo">
+    <span class="spark"></span>
+    <span class="ai-text">
+      <b>{{ aiRunLabel(run) }}</b>
+      <small>Anyone who can edit can take it back.</small>
+    </span>
+    <button type="button" class="voice-done" (click)="undoAiResult()" data-testid="ai-undo-button">
+      Undo AI result
+    </button>
+  </div>
+  } }
 </div>

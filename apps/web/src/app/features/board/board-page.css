@@ -1028,3 +1028,7 @@ button.ai-item:hover:not(:disabled) {
   font-weight: 650;
   cursor: pointer;
 }
+
+.ai-status.undo .voice-done {
+  background: var(--gradient);
+}
