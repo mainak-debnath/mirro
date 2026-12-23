@@ -215,11 +215,24 @@ depends on, no cache, no queue for slow work, no auth, no monitoring).
 
 ### Voice notes
 
-Voice notes run entirely in the browser with its speech recognition, so no audio leaves the app
-through our servers and there is nothing to deploy. `canvas/voice.ts` wraps the browser API behind a
-small interface (so tests use a fake) and each finished phrase becomes one sticky note in the
-free slot nearest the middle of the screen. Each note is created in its own undo step. The button
-is hidden when the browser has no speech recognition (Firefox).
+Each finished phrase becomes one sticky note, placed in the free slot nearest the middle of the
+screen and created in its own undo step. There are two ways to get the text, and the board page
+picks one:
+
+1. **Streaming (preferred, every modern browser).** The server holds `ASSEMBLYAI_API_KEY`. When
+   you click the microphone the browser asks `POST /api/boards/:id/voice/token` for a token that
+   lasts one minute (editors only, at most 4 per person per minute). It opens a websocket straight
+   to AssemblyAI with that token, so the real key never reaches the browser and our server carries
+   no audio. `canvas/voice-stream.ts` reads the microphone through an audio worklet, converts it to
+   16 kHz 16-bit samples, and sends 100 ms frames. Partial text drives the live caption; a turn
+   that is both ended and formatted becomes a note. Stopping sends `Terminate` and waits for the
+   last turn, and a silence timeout and a session limit stop forgotten microphones from billing.
+2. **The browser's own speech recognition** (`canvas/voice.ts`), used when the server has no key
+   or cannot supply a token, in browsers that have it (Chrome, Edge, Safari).
+
+If neither is possible the button is shown disabled with an explanation. Both engines share one
+small set of callbacks, so the page does not care which is running, and tests drive them with
+fake microphones and sockets.
 
 ## Export and templates
 

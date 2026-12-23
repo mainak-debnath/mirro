@@ -101,6 +101,18 @@ export class ApiService {
     return this.http.get<{ job: AiJob }>(`/api/boards/${boardId}/ai/jobs/${jobId}`);
   }
 
+  /** Whether the server can stream voice to the transcription service. */
+  getVoiceInfo(boardId: string) {
+    return this.http.get<{ streaming: boolean }>(`/api/boards/${boardId}/voice`);
+  }
+
+  getVoiceToken(boardId: string) {
+    return this.http.post<{ token: string; speechModel: string }>(
+      `/api/boards/${boardId}/voice/token`,
+      {},
+    );
+  }
+
   listComments(boardId: string) {
     return this.http.get<{ comments: BoardComment[] }>(`/api/boards/${boardId}/comments`);
   }
