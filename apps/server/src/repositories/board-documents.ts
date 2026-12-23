@@ -22,16 +22,23 @@ export class BoardDocumentsRepository {
   constructor(private readonly db: Db) {}
 
   async load(boardId: string): Promise<StoredBoard> {
-    const snapshots = await this.db.query<{ data: Uint8Array; up_to_id: string }>(
-      'SELECT data, up_to_id FROM board_snapshots WHERE board_id = $1',
-      [boardId],
-    );
+    // Both queries run at once: with a remote database each one is a network round trip, and
+    // this sits on the path of every board open. The updates query reads the snapshot's
+    // position itself, so it does not have to wait for the first answer.
+    const [snapshots, updates] = await Promise.all([
+      this.db.query<{ data: Uint8Array; up_to_id: string }>(
+        'SELECT data, up_to_id FROM board_snapshots WHERE board_id = $1',
+        [boardId],
+      ),
+      this.db.query<{ id: string; data: Uint8Array }>(
+        `SELECT id, data FROM board_updates
+          WHERE board_id = $1
+            AND id > COALESCE((SELECT up_to_id FROM board_snapshots WHERE board_id = $1), 0)
+          ORDER BY id`,
+        [boardId],
+      ),
+    ]);
     const snapshotUpToId = Number(snapshots[0]?.up_to_id ?? 0);
-
-    const updates = await this.db.query<{ id: string; data: Uint8Array }>(
-      'SELECT id, data FROM board_updates WHERE board_id = $1 AND id > $2 ORDER BY id',
-      [boardId, snapshotUpToId],
-    );
 
     return {
       snapshot: snapshots[0] ? bytes(snapshots[0].data) : null,

@@ -89,7 +89,19 @@ export function buildApp({ config, db, roomOptions, fetchImpl }: AppDeps): Fasti
   const boardService = new BoardService(boards, users, access);
   const shareLinkService = new ShareLinkService(new ShareLinksRepository(db), boards, access);
 
-  app.register(websocket, { options: { maxPayload: 16 * 1024 * 1024 } });
+  app.register(websocket, {
+    options: {
+      maxPayload: 16 * 1024 * 1024,
+      // A big board is hundreds of kilobytes of repetitive data and shrinks a lot. Small messages
+      // (cursors, single edits) are below the threshold and are sent as they are.
+      perMessageDeflate: {
+        threshold: 1024,
+        zlibDeflateOptions: { level: 3 },
+        serverNoContextTakeover: true,
+        clientNoContextTakeover: true,
+      },
+    },
+  });
   app.register(realtimeRoutes({ rooms, tokens, users, access }));
 
   app.register(healthRoutes, { prefix: '/api' });

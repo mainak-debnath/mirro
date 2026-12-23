@@ -4,6 +4,8 @@ import { Room, type RoomOptions } from './room.js';
 export interface RoomManagerOptions extends Partial<RoomOptions> {
   /** How long an unused room stays in memory before it is compacted and dropped. */
   idleMs?: number;
+  /** At most this many unused rooms stay in memory; the longest-idle one is dropped first. */
+  maxIdleRooms?: number;
 }
 
 /**
@@ -14,13 +16,15 @@ export class RoomManager {
   private readonly rooms = new Map<string, Promise<Room>>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly idleMs: number;
+  private readonly maxIdleRooms: number;
   private readonly roomOptions: RoomOptions;
 
   constructor(
     private readonly repo: BoardDocumentsRepository,
     options: RoomManagerOptions = {},
   ) {
-    this.idleMs = options.idleMs ?? 30_000;
+    this.idleMs = options.idleMs ?? 5 * 60_000;
+    this.maxIdleRooms = options.maxIdleRooms ?? 30;
     this.roomOptions = {
       compactEvery: options.compactEvery ?? 100,
       onError: options.onError ?? ((error) => console.error('room persistence failed', error)),
@@ -50,6 +54,14 @@ export class RoomManager {
     const timer = setTimeout(() => void this.evict(boardId), this.idleMs);
     timer.unref();
     this.timers.set(boardId, timer);
+    // A warm room opens instantly, but memory is limited: keep only the most recently used ones.
+    if (this.timers.size > this.maxIdleRooms) {
+      const oldest = this.timers.keys().next().value;
+      if (oldest !== undefined) {
+        clearTimeout(this.timers.get(oldest));
+        void this.evict(oldest);
+      }
+    }
   }
 
   private async evict(boardId: string): Promise<void> {
