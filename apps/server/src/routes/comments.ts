@@ -9,6 +9,7 @@ interface Deps {
 
 const createSchema = z.object({
   objectId: z.string().max(64).nullish(),
+  parentId: z.string().uuid().nullish(),
   body: z.string().max(2000),
 });
 const resolveSchema = z.object({ resolved: z.boolean() });
