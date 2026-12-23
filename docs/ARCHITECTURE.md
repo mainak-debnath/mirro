@@ -127,6 +127,22 @@ them from Yjs change events. The renderer only reads that cache and only draws w
 so drawing cost follows what you can see, not the board size. Measured on a 2,000-object board:
 all objects in memory by about 0.9 s and drawn by about 1.2 s, with a draw pass of roughly 5 ms.
 
+### Opening a big board quickly
+
+Opening a board used to wait for the websocket, which needs a handshake and then sends the whole
+document. The live site sits behind Cloudflare, which does not negotiate websocket compression, so a
+2,000-object board travelled as about 316 KB. Two things keep it fast:
+
+- On connect, the server looks up the user, the board, the roles and the stored document together instead of
+  one after another, and keeps recently used boards in memory for a few minutes.
+- The browser also downloads `GET /api/boards/:id/state` (the whole board as one gzipped update, about
+  91 KB for 2,000 objects) at the same moment it starts the websocket, and merges it into the document tagged
+  as "not an edit", so it never lands on an undo stack. The websocket then only sends what changed in between.
+  If the download fails nothing is lost, because Yjs merges the same updates safely any number of times.
+
+Measured on the live site from a laptop in India: a 2,000-object board was fully loaded in about 1.05 s at the
+median, against about 2.3 s over the websocket alone. Times from far away or on slow connections will differ.
+
 ### Offline and reconnecting
 
 `BoardStore` connects the same document to two places:
