@@ -205,6 +205,8 @@ export class BoardPage implements OnDestroy {
   readonly aiJob = signal<AiJob | null>(null);
   readonly aiNotice = signal('');
   readonly selectedNoteIds = signal<string[]>([]);
+  /** Every selected object (shapes and arrows), used to review just part of a design. */
+  readonly selectedAllIds = signal<string[]>([]);
   readonly aiBusy = computed(() => {
     const status = this.aiJob()?.status;
     return status === 'queued' || status === 'running';
@@ -466,7 +468,11 @@ export class BoardPage implements OnDestroy {
     let request: CreateAiJobInput;
     if (kind === 'cluster') request = { kind, objectIds: this.selectedNoteIds() };
     else if (kind === 'diagram') request = { kind, prompt: this.aiPrompt().trim() };
-    else request = { kind };
+    else if (kind === 'critique') {
+      // Two or more selected objects means "review just these"; otherwise review the whole board.
+      const picked = this.selectedAllIds();
+      request = picked.length >= 2 ? { kind, objectIds: picked } : { kind };
+    } else request = { kind };
 
     this.aiMenuOpen.set(false);
     this.aiNotice.set('');
@@ -506,6 +512,13 @@ export class BoardPage implements OnDestroy {
   private finishAiJob(job: AiJob): void {
     const { store, controller } = this;
     this.aiJob.set(null);
+    if (job.kind === 'critique') {
+      // The server already wrote the review as comments; show them.
+      const count = (job.result as { comments: unknown[] }).comments.length;
+      void this.openComments('all');
+      this.aiNotice.set(`Added ${count} review comments. Open the panel to read them.`);
+      return this.dismissAiNoticeSoon(7000);
+    }
     if (!store || !controller) return;
     const touched = applyAiResult(store, job, controller.viewCenter(), controller.contentRects());
     controller.selectIds(touched);
@@ -727,6 +740,7 @@ export class BoardPage implements OnDestroy {
     this.tool.set(controller.tool);
     this.selectionSize.set(controller.selection.size);
     this.hasContent.set(store.objects().length > 0);
+    this.selectedAllIds.set(controller.selectedObjects().map((o) => o.id));
     this.selectedNoteIds.set(
       controller
         .selectedObjects()
