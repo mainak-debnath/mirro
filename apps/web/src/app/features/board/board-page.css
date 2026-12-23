@@ -865,7 +865,8 @@ button.ai-item:hover:not(:disabled) {
 .ai-status {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  /* Clear of the toolbar's tooltips, which open just above it. */
+  bottom: 120px;
   translate: -50% 0;
   z-index: 18;
   display: flex;
