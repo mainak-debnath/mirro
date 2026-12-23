@@ -12,6 +12,9 @@ import { describeError, tidyPhrase, type VoiceHandlers } from './voice';
 
 export const TARGET_RATE = 16000;
 
+/** Shown as the caption while the connection is being set up; not speech. */
+export const CONNECTING_TEXT = 'Connecting…';
+
 /** AssemblyAI wants 20 ms to 1000 ms per frame; 100 ms is in the recommended range. */
 const FRAME_MS = 100;
 const FRAME_SAMPLES = (TARGET_RATE * FRAME_MS) / 1000;
@@ -222,7 +225,7 @@ export class StreamingVoice {
     this.lastFinal = -1;
     this.pending = [];
     this.handlers.onListening(true);
-    this.handlers.onInterim('Connecting…');
+    this.handlers.onInterim(CONNECTING_TEXT);
 
     let token: StreamToken;
     try {

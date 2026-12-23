@@ -972,3 +972,21 @@ button.ai-item:hover:not(:disabled) {
     animation: none;
   }
 }
+
+.voice-done {
+  flex: none;
+  margin-left: 6px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.voice-done:hover {
+  filter: brightness(1.08);
+}
