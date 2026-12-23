@@ -25,7 +25,8 @@ takes about a minute to wake up).
 - **Critique my design:** the facilitator reviews a system diagram (or just the selected shapes) and
   leaves comments on the weak spots, such as a single point of failure or a missing cache.
 - **Voice notes:** click the microphone in the tool dock and speak; each phrase becomes a sticky
-  note. Needs a browser with speech recognition (Chrome, Edge, Safari) and microphone permission.
+  note. Works in every modern browser when a transcription key is configured (audio then goes to
+  AssemblyAI); otherwise it uses the browser's own speech recognition where it exists.
 - **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm and
   User flow starters.
 - Light and dark themes.
@@ -77,19 +78,20 @@ On Windows PowerShell, if scripts are blocked, run
 
 Everything is set by environment variable.
 
-| Variable        | Used by | Purpose                                                                                       |
-| --------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `NODE_ENV`      | server  | Set to `production` when deployed.                                                            |
-| `JWT_SECRET`    | server  | Signs sessions (16+ characters). Required in production.                                      |
-| `DATABASE_URL`  | server  | Postgres connection string. Without it an embedded local database is used.                    |
-| `PORT`          | server  | Port to listen on (default 4000).                                                             |
-| `WEB_DIST`      | server  | Folder of the built web app (default `../web/dist/web/browser`).                              |
-| `EVAL_MODE`     | server  | `true` enables the `/api/eval/*` test hooks. Leave off for real use.                          |
-| `WORKER_SECRET` | both    | Shared secret between server and worker. Defaults to `JWT_SECRET` in production.              |
-| `MIRRO_API_URL` | worker  | Where the server is (default `http://127.0.0.1:4000`).                                        |
-| `LLM_API_KEY`   | worker  | Key for an OpenAI-compatible model. Without it the rule-based provider is used.               |
-| `LLM_BASE_URL`  | worker  | Base URL of that API (for example `https://generativelanguage.googleapis.com/v1beta/openai`). |
-| `LLM_MODEL`     | worker  | Model name to request.                                                                        |
+| Variable             | Used by | Purpose                                                                                                                                  |
+| -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`           | server  | Set to `production` when deployed.                                                                                                       |
+| `JWT_SECRET`         | server  | Signs sessions (16+ characters). Required in production.                                                                                 |
+| `DATABASE_URL`       | server  | Postgres connection string. Without it an embedded local database is used.                                                               |
+| `PORT`               | server  | Port to listen on (default 4000).                                                                                                        |
+| `WEB_DIST`           | server  | Folder of the built web app (default `../web/dist/web/browser`).                                                                         |
+| `EVAL_MODE`          | server  | `true` enables the `/api/eval/*` test hooks. Leave off for real use.                                                                     |
+| `WORKER_SECRET`      | both    | Shared secret between server and worker. Defaults to `JWT_SECRET` in production.                                                         |
+| `MIRRO_API_URL`      | worker  | Where the server is (default `http://127.0.0.1:4000`).                                                                                   |
+| `ASSEMBLYAI_API_KEY` | server  | Key for streaming voice notes in every browser. Without it, voice notes use the browser's own speech recognition (Chrome, Edge, Safari). |
+| `LLM_API_KEY`        | worker  | Key for an OpenAI-compatible model. Without it the rule-based provider is used.                                                          |
+| `LLM_BASE_URL`       | worker  | Base URL of that API (for example `https://generativelanguage.googleapis.com/v1beta/openai`).                                            |
+| `LLM_MODEL`          | worker  | Model name to request.                                                                                                                   |
 
 Never commit keys. Set them in your host's dashboard.
 
