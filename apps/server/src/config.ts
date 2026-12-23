@@ -16,6 +16,8 @@ const envSchema = z.object({
   WORKER_SECRET: z.string().min(16).default('dev-only-worker-secret'),
   /** Folder holding the built web app. Served when it exists; the API still works without it. */
   WEB_DIST: z.string().default('../web/dist/web/browser'),
+  /** AssemblyAI key for streaming voice notes. When unset, the board falls back to the browser's own speech engine. */
+  ASSEMBLYAI_API_KEY: z.string().optional(),
   /** Enables the /api/eval/* test hooks. Must stay off in normal deployments. */
   EVAL_MODE: z
     .enum(['true', 'false'])

@@ -34,6 +34,8 @@ import { CommentsRepository } from './repositories/comments.js';
 import { commentRoutes, notificationRoutes } from './routes/comments.js';
 import { CommentService } from './services/comments.js';
 import { AiJobsRepository } from './repositories/ai-jobs.js';
+import { voiceRoutes } from './routes/voice.js';
+import { VoiceService } from './services/voice.js';
 import { aiRoutes, aiWorkerRoutes } from './routes/ai.js';
 import { AiService } from './services/ai.js';
 import { WorkspaceService } from './services/workspaces.js';
@@ -43,6 +45,8 @@ export interface AppDeps {
   db: Db;
   /** Tuning for live rooms; tests shorten these. */
   roomOptions?: RoomManagerOptions;
+  /** Replaces the global `fetch` for outgoing calls (tests use a fake). */
+  fetchImpl?: typeof fetch;
 }
 
 /**
@@ -53,7 +57,7 @@ export interface AppDeps {
  * This function is also the composition root: the one place that creates
  * repositories and services and hands each its dependencies.
  */
-export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, roomOptions, fetchImpl }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
   });
@@ -117,6 +121,9 @@ export function buildApp({ config, db, roomOptions }: AppDeps): FastifyInstance 
   app.register(aiWorkerRoutes({ aiService, workerSecret: config.WORKER_SECRET }), {
     prefix: '/api/internal/ai',
   });
+
+  const voiceService = new VoiceService(access, config.ASSEMBLYAI_API_KEY, fetchImpl ?? fetch);
+  app.register(voiceRoutes({ voiceService, authenticate }), { prefix: '/api/boards' });
 
   const objectsService = new BoardObjectsService(rooms, access);
   app.register(objectRoutes({ objectsService, authenticate }), { prefix: '/api/boards' });
