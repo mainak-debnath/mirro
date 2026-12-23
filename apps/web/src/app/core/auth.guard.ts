@@ -21,3 +21,10 @@ export const guestGuard: CanActivateFn = async () => {
   await auth.restore();
   return auth.isSignedIn() ? router.createUrlTree(['/boards']) : true;
 };
+
+/** Public pages that look different when signed in: waits for the saved session, then always lets you in. */
+export const sessionAwareGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  await auth.restore();
+  return true;
+};

@@ -476,3 +476,8 @@
     display: none;
   }
 }
+
+a.brand {
+  color: inherit;
+  text-decoration: none;
+}

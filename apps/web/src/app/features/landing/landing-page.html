@@ -41,8 +41,12 @@
         <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" /></svg>
         }
       </button>
+      @if (auth.isSignedIn()) {
+      <a class="pill white" routerLink="/boards">Open your boards</a>
+      } @else {
       <a class="pill quiet" routerLink="/login">Sign in</a>
       <a class="pill white" routerLink="/register">Start free</a>
+      }
     </div>
   </header>
 
@@ -70,7 +74,11 @@
       facilitator sort out the mess.
     </p>
     <div class="cta">
+      @if (auth.isSignedIn()) {
+      <a class="pill white big" routerLink="/boards">Open your boards</a>
+      } @else {
       <a class="pill white big" routerLink="/register">Start a board, it is free</a>
+      }
       <a class="pill ghost big" href="#how">See how it works</a>
     </div>
     <p class="fine">No install <span>·</span> Works offline <span>·</span> Open source</p>
@@ -308,8 +316,12 @@
       <span class="sans">Give your ideas</span>
       <em class="serif">room to grow.</em>
     </h2>
+    @if (auth.isSignedIn()) {
+    <a class="pill white big" routerLink="/boards">Open your boards</a>
+    } @else {
     <a class="pill white big" routerLink="/register">Start a board, it is free</a>
     <p class="fine">Already have an account? <a routerLink="/login">Sign in</a></p>
+    }
   </section>
 
   <footer class="foot">

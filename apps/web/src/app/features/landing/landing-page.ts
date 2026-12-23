@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { ThemeService } from '../../core/theme.service';
 
 interface Question {
@@ -21,6 +22,7 @@ interface Step {
 })
 export class LandingPage {
   readonly themeService = inject(ThemeService);
+  readonly auth = inject(AuthService);
   readonly year = new Date().getFullYear();
 
   readonly steps: Step[] = [

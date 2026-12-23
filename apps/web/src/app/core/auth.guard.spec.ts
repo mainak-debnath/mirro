@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { UrlTree } from '@angular/router';
 import { Router, type ActivatedRouteSnapshot, type RouterStateSnapshot } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { authGuard, guestGuard } from './auth.guard';
+import { authGuard, guestGuard, sessionAwareGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 const run = (guard: typeof authGuard, url = '/boards') =>
@@ -45,5 +45,12 @@ describe('route guards', () => {
   it('lets a guest see the login page', async () => {
     authStub.signedIn = false;
     expect(await run(guestGuard)).toBe(true);
+  });
+
+  it('shows the home page to everyone, signed in or not', async () => {
+    authStub.signedIn = true;
+    expect(await run(sessionAwareGuard, '/')).toBe(true);
+    authStub.signedIn = false;
+    expect(await run(sessionAwareGuard, '/')).toBe(true);
   });
 });
