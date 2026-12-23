@@ -103,3 +103,59 @@ def summarize(items: list[dict]) -> dict:
     if not actions:
         actions = ["Review the board with the team and agree on next steps"]
     return {"summary": sentence[:1500], "actionItems": actions[:8]}
+
+
+def _mentions(text: str, *needles: str) -> bool:
+    lowered = text.lower()
+    return any(re.search(rf"\b{re.escape(n)}", lowered) for n in needles)
+
+
+def critique(nodes: list[dict], edges: list[dict]) -> dict:
+    """Rule-based design review: classic gaps, tied to the box they concern when there is one."""
+    label = {n["id"]: n["text"] for n in nodes}
+    everything = " ".join(label.values())
+    degree = Counter()
+    for edge in edges:
+        degree[edge["from"]] += 1
+        degree[edge["to"]] += 1
+
+    def first(*needles: str) -> str | None:
+        return next((n["id"] for n in nodes if _mentions(n["text"], *needles)), None)
+
+    found: list[tuple[str | None, str]] = []
+
+    hub = max(nodes, key=lambda n: degree[n["id"]])
+    if degree[hub["id"]] >= 3:
+        found.append((hub["id"], f'"{hub["text"]}" connects {degree[hub["id"]]} parts, so if it fails most of the system stops. Run more than one copy behind a load balancer, or split its job up.'))
+
+    database = first("database", "db", "sql", "postgres", "mysql", "mongo", "storage")
+    server = first("server", "api", "backend", "service")
+    if database and not _mentions(everything, "cache", "redis", "memcache", "cdn"):
+        found.append((database, "Every read goes straight to the database. Add a cache such as Redis in front of the hot reads to cut latency and load."))
+    elif database and not _mentions(everything, "replica", "backup", "standby", "failover"):
+        found.append((database, "A single database is a single point of failure. Add a replica or regular backups, and say how you would fail over."))
+
+    if server and not _mentions(everything, "auth", "login", "token", "oauth", "sso", "identity"):
+        found.append((server, "There is no sign-in or authorization step. Show where users are identified and where permissions are checked."))
+
+    slow_work = first("email", "notification", "payment", "upload", "report", "export", "video", "image")
+    if slow_work and not _mentions(everything, "queue", "kafka", "rabbit", "sqs", "worker", "job"):
+        found.append((slow_work, "This sounds slow or can fail on its own. Put it behind a queue with a worker so users are not kept waiting and it can be retried."))
+
+    if server and not _mentions(everything, "load balancer", "balancer", "gateway", "nginx", "proxy"):
+        found.append((server, "Traffic reaches the server directly. A load balancer or gateway adds health checks, rate limiting and room to scale out."))
+
+    loose = [n for n in nodes if degree[n["id"]] == 0]
+    if edges and loose:
+        found.append((loose[0]["id"], f'"{loose[0]["text"]}" is not connected to anything. Draw how it talks to the rest, or remove it.'))
+
+    if not _mentions(everything, "monitor", "log", "metric", "alert", "observab"):
+        found.append((None, "Nothing shows monitoring or logging. Say how you would notice an outage and find its cause: metrics, logs and alerts."))
+
+    if not _mentions(everything, "retry", "fallback", "timeout", "error", "dead letter"):
+        found.append((None, "No failure handling is shown. Decide what happens on a timeout or error: retries with backoff, a fallback, or a clear message to the user."))
+
+    if not found:
+        found.append((None, "The main pieces are there. Next, mark where data is owned, which calls are slow, and what happens at ten times today's traffic."))
+
+    return {"comments": [{"objectId": i, "text": t[:400]} for i, t in found[:6]]}

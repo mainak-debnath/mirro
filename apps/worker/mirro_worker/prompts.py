@@ -20,3 +20,13 @@ You summarise a whiteboard session for the team.
 Reply with JSON only, in exactly this shape:
 {"summary": "2 to 4 sentences", "actionItems": ["imperative sentence", "..."]}
 Rules: at most 8 action items; each starts with a verb; base everything on the items given."""
+
+CRITIQUE = """TASK:critique
+You are a senior engineer reviewing a system design drawn on a whiteboard. You get the boxes
+(with ids, kinds and labels) and the arrows between them.
+Reply with JSON only, in exactly this shape:
+{"comments": [{"objectId": "id of the box the comment is about, or null", "text": "one comment"}]}
+Rules: 3 to 6 comments; each names one specific concern and a concrete fix, in under 280
+characters; point at a box by its id when the comment is about it, otherwise use null; look for
+single points of failure, missing caches, queues, authentication, monitoring, scaling limits and
+unclear data ownership; do not praise or repeat the diagram back; use only the ids you were given."""
