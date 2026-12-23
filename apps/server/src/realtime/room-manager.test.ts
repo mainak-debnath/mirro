@@ -82,4 +82,38 @@ describe('RoomManager', () => {
     expect(await manager.get(boardId)).not.toBe(room);
     await manager.shutdown();
   });
+
+  it('keeps a recently used idle room warm, so reopening the board skips the database', async () => {
+    const manager = new RoomManager(repo, { idleMs: 60_000 });
+    const room = await manager.get(boardId);
+    await manager.release(boardId);
+    expect(await manager.get(boardId)).toBe(room);
+    await manager.shutdown();
+  });
+
+  it('keeps only a limited number of idle rooms, dropping the longest idle first', async () => {
+    const owner = await new UsersRepository(db).create({
+      email: 'b@example.com',
+      passwordHash: 'h',
+      displayName: 'B',
+    });
+    const ws = await new WorkspacesRepository(db).create('W2', owner.id);
+    const boards = new BoardsRepository(db);
+    const second = (await boards.create(ws.id, 'B2', owner.id)).id;
+    const third = (await boards.create(ws.id, 'B3', owner.id)).id;
+
+    const manager = new RoomManager(repo, { idleMs: 60_000, maxIdleRooms: 2 });
+    const first = await manager.get(boardId);
+    await manager.release(boardId);
+    const secondRoom = await manager.get(second);
+    await manager.release(second);
+    const thirdRoom = await manager.get(third);
+    await manager.release(third); // a third idle room: the first one has been idle longest
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(await manager.get(second)).toBe(secondRoom);
+    expect(await manager.get(third)).toBe(thirdRoom);
+    expect(await manager.get(boardId)).not.toBe(first);
+    await manager.shutdown();
+  });
 });
