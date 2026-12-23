@@ -325,7 +325,7 @@
             ? 'Voice notes are not available in this browser'
             : listening()
               ? 'Stop listening'
-              : 'Voice note: speak to add sticky notes'
+              : 'Voice notes: click, speak an idea, then pause to add it as a sticky note'
         "
         [attr.aria-label]="listening() ? 'Stop voice notes' : 'Start voice notes'"
         [attr.aria-pressed]="listening()"
@@ -651,8 +651,14 @@
     <span class="rec"></span>
     <span class="ai-text">
       <b>Listening</b>
-      <small>{{ voiceCaption() || 'Say an idea, and pause to add it as a note' }}</small>
+      <small
+        >{{ voiceCaption() || 'Say an idea, then pause: it becomes a note. It stops by itself when
+        you go quiet.' }}</small
+      >
     </span>
+    <button type="button" class="voice-done" (click)="toggleVoice()" data-testid="voice-done">
+      Done
+    </button>
   </div>
   } @else if (aiJob(); as job) {
   <div class="ai-status" role="status" data-testid="ai-status">

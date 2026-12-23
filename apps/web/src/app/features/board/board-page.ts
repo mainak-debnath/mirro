@@ -30,11 +30,13 @@ import { BoardStore, type ConnectionStatus, type Presence } from '../../canvas/b
 import { applyAiResult } from '../../canvas/ai-apply';
 import { FILL_COLORS as NOTE_COLORS } from '../../canvas/palette';
 import { VoiceNotes, findRecognition, type VoiceHandlers } from '../../canvas/voice';
+import { FIRST_WORDS_MS, IdleStop, PAUSE_MS } from '../../canvas/voice-idle';
 import {
   StreamingVoice,
   canStreamAudio,
   openBrowserMic,
   type SocketLike,
+  CONNECTING_TEXT,
 } from '../../canvas/voice-stream';
 import {
   boardToSvg,
@@ -228,6 +230,12 @@ export class BoardPage implements OnDestroy {
   private voice?: VoiceNotes;
   private streamVoice?: StreamingVoice;
   private voiceCount = 0;
+  /** Stops the microphone by itself when the person goes quiet. */
+  private readonly voiceIdle = new IdleStop(() => {
+    if (!this.listening()) return;
+    this.stopVoice();
+    this.notify('Stopped listening because it went quiet. Click the mic to start again.', 5000);
+  });
 
   readonly selectedNoteIds = signal<string[]>([]);
   /** Every selected object (shapes and arrows), used to review just part of a design. */
@@ -492,11 +500,19 @@ export class BoardPage implements OnDestroy {
       onPhrase: (text) => {
         const color = NOTE_COLORS[this.voiceCount++ % NOTE_COLORS.length];
         this.controller?.addStickyNote(text, color);
+        this.voiceIdle.arm(PAUSE_MS);
       },
-      onInterim: (text) => this.voiceCaption.set(text),
+      onInterim: (text) => {
+        this.voiceCaption.set(text);
+        if (text && text !== CONNECTING_TEXT) this.voiceIdle.arm(PAUSE_MS);
+      },
       onListening: (on) => {
         this.listening.set(on);
-        if (!on) this.voiceCaption.set('');
+        if (on) this.voiceIdle.arm(FIRST_WORDS_MS);
+        else {
+          this.voiceIdle.clear();
+          this.voiceCaption.set('');
+        }
       },
       onError: (message) => this.notify(message, 8000),
     };
@@ -510,8 +526,7 @@ export class BoardPage implements OnDestroy {
   /** Starts or stops listening; each finished phrase becomes a sticky note. */
   async toggleVoice(): Promise<void> {
     if (!this.controller || !this.canEdit() || this.voiceMode() === 'none') return;
-    if (this.streamVoice?.listening) return this.streamVoice.stop();
-    if (this.voice?.listening) return this.voice.stop();
+    if (this.streamVoice?.listening || this.voice?.listening) return this.stopVoice();
 
     if (this.voiceMode() === 'stream') {
       this.streamVoice ??= new StreamingVoice(
@@ -539,6 +554,11 @@ export class BoardPage implements OnDestroy {
       }
     }
     this.startNativeVoice();
+  }
+
+  private stopVoice(): void {
+    if (this.streamVoice?.listening) this.streamVoice.stop();
+    if (this.voice?.listening) this.voice.stop();
   }
 
   private startNativeVoice(): void {
