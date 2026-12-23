@@ -313,6 +313,23 @@
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.path" /></svg>
       </button>
+      } @if (voiceSupported) {
+      <span class="sep"></span>
+      <button
+        type="button"
+        class="tool mic"
+        [class.listening]="listening()"
+        [disabled]="!canEdit()"
+        [attr.data-tip]="listening() ? 'Stop listening' : 'Voice note: speak to add sticky notes'"
+        [attr.aria-label]="listening() ? 'Stop voice notes' : 'Start voice notes'"
+        [attr.aria-pressed]="listening()"
+        data-testid="tool-voice"
+        (click)="toggleVoice()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" />
+        </svg>
+      </button>
       }
     </nav>
 
@@ -624,7 +641,15 @@
     <p class="empty-note">Viewers can read comments but not write them.</p>
     }
   </aside>
-  } @if (aiJob(); as job) {
+  } @if (listening()) {
+  <div class="ai-status voice" role="status" data-testid="voice-status">
+    <span class="rec"></span>
+    <span class="ai-text">
+      <b>Listening</b>
+      <small>{{ voiceCaption() || 'Say an idea, and pause to add it as a note' }}</small>
+    </span>
+  </div>
+  } @else if (aiJob(); as job) {
   <div class="ai-status" role="status" data-testid="ai-status">
     <span class="spark"></span>
     <span class="ai-text">
