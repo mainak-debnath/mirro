@@ -23,9 +23,12 @@ export class BoardAccessService {
   ) {}
 
   async getRole(userId: string, board: BoardRecord): Promise<Role | null> {
-    const explicit = await this.boards.getMemberRole(board.id, userId);
-    if (explicit) return explicit;
-    return this.workspaces.getMemberRole(board.workspaceId, userId);
+    // Asked together (one network round trip instead of two); the explicit board role still wins.
+    const [explicit, inherited] = await Promise.all([
+      this.boards.getMemberRole(board.id, userId),
+      this.workspaces.getMemberRole(board.workspaceId, userId),
+    ]);
+    return explicit ?? inherited;
   }
 
   /**
@@ -43,4 +46,4 @@ export class BoardAccessService {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isUuid = (value: string) => UUID.test(value);
+export const isUuid = (value: string) => UUID.test(value);

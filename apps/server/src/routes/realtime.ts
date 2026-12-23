@@ -3,7 +3,7 @@ import type { TokenService } from '../auth/tokens.js';
 import { Connection } from '../realtime/connection.js';
 import type { RoomManager } from '../realtime/room-manager.js';
 import type { UsersRepository } from '../repositories/users.js';
-import type { BoardAccessService } from '../services/board-access.js';
+import { isUuid, type BoardAccessService } from '../services/board-access.js';
 
 /** WebSocket close codes (4000-4999 are free for applications). */
 const CLOSE_UNAUTHORIZED = 4401;
@@ -52,14 +52,27 @@ export const realtimeRoutes =
 
         void (async () => {
           const userId = request.query.token ? await tokens.verify(request.query.token) : null;
-          const user = userId ? await users.findById(userId) : null;
-          if (!user) return socket.close(CLOSE_UNAUTHORIZED, 'unauthorized');
+          if (!userId) return socket.close(CLOSE_UNAUTHORIZED, 'unauthorized');
 
-          const granted = await access.require(user.id, boardId, 'board:read').catch(() => null);
-          if (!granted) return socket.close(CLOSE_NOT_FOUND, 'board not found');
-          if (socket.readyState !== socket.OPEN) return;
+          // Opening a board needs the user, their role and the board's data, and none of them
+          // depends on the others. Starting all three at once makes the wait one round trip to
+          // the database instead of several in a row. If access is then refused, the room we
+          // started loading is simply released again.
+          const roomLoad = isUuid(boardId) ? rooms.get(boardId) : null;
+          roomLoad?.catch(() => undefined); // reported below; avoids an unhandled rejection if we leave early
+          const [user, granted] = await Promise.all([
+            users.findById(userId),
+            access.require(userId, boardId, 'board:read').catch(() => null),
+          ]);
+          const leave = (code: number, reason: string) => {
+            if (roomLoad) void rooms.release(boardId);
+            return socket.close(code, reason);
+          };
+          if (!user) return leave(CLOSE_UNAUTHORIZED, 'unauthorized');
+          if (!granted || !roomLoad) return leave(CLOSE_NOT_FOUND, 'board not found');
+          if (socket.readyState !== socket.OPEN) return void rooms.release(boardId);
 
-          const room = await rooms.get(boardId);
+          const room = await roomLoad;
           if (socket.readyState !== socket.OPEN) return void rooms.release(boardId);
 
           connection = new Connection(socket, room, granted.role);
