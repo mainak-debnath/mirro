@@ -137,6 +137,38 @@ A `Dockerfile` builds one image that runs the server and the AI worker (`start.s
 `render.yaml` describes a [Render](https://render.com) service for it. Database migrations run
 automatically on start. See the deployment notes in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## AI usage log
+
+**Building this project.** Mirro was built with an AI coding assistant (Claude Code) working in
+this repository, directed by me. Most of the code, tests and documentation was written by the
+assistant from my instructions.
+
+What I did myself:
+
+- Discussed the architecture with the assistant. It laid out the options and their trade-offs, I
+  asked questions and weighed them, decided which architecture suited the project (Fastify server,
+  Angular client, Python AI worker, Yjs for realtime sync, Postgres), and had it built to that
+  design.
+- Decided what to build and in what order, and set the process rules: small commits, feature
+  branches, pull requests, and CI that must pass before merging.
+- Created and configured the accounts and keys (GitHub, Render, Neon, Gemini, AssemblyAI) and ran
+  every deployment.
+- Tested the product, reported problems and asked for changes, for example the UI redesign, access
+  to the home page when signed in, the voice note behaviour and comment replies.
+
+How the work was checked: every change goes through automated checks (lint, types and tests in
+CI), and features were exercised in a real browser against a running copy, including a two-person
+check of the shared AI undo. The commit history is the real order of the work.
+
+**AI inside the product.**
+
+| Feature                                          | Model or service                                                   | Notes                                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Cluster notes, diagram, summary, design critique | Gemini (`gemini-3.5-flash-lite`) through its OpenAI-compatible API | The answer is checked against a strict schema, retried once if invalid, then falls back to a built-in rule-based facilitator. |
+| Voice to sticky notes                            | AssemblyAI streaming speech-to-text                                | The browser's own speech recognition is used when no key is set.                                                              |
+
+Keys are set as environment variables on the host and are never committed.
+
 ## Contributing
 
 Work on a branch named `type/short-description`, keep commits small and focused, and open a pull
