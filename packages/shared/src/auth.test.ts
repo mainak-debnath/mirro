@@ -27,3 +27,30 @@ describe('loginSchema', () => {
     expect(loginSchema.safeParse({ email: 'a@b.co', password: 'x' }).success).toBe(true);
   });
 });
+
+describe('form messages', () => {
+  const first = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    result.error?.issues[0]?.message;
+
+  it('says what to fix, in words', () => {
+    const blank = { email: '', password: '', displayName: '' };
+    expect(first(registerSchema.safeParse(blank))).toBe('Enter your email');
+    expect(first(registerSchema.safeParse({ ...blank, email: 'nope' }))).toBe(
+      'Enter a valid email address, like you@example.com',
+    );
+    expect(first(registerSchema.safeParse({ ...blank, email: 'a@b.co' }))).toBe(
+      'Choose a password',
+    );
+    expect(first(registerSchema.safeParse({ ...blank, email: 'a@b.co', password: 'short' }))).toBe(
+      'Password must be at least 8 characters',
+    );
+    expect(
+      first(
+        registerSchema.safeParse({ email: 'a@b.co', password: 'longenough', displayName: ' ' }),
+      ),
+    ).toBe('Enter your name');
+    expect(first(loginSchema.safeParse({ email: 'a@b.co', password: '' }))).toBe(
+      'Enter your password',
+    );
+  });
+});
