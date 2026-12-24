@@ -19,9 +19,20 @@ export function errorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const message = (error.error as { error?: { message?: string } } | null)?.error?.message;
     if (message) return message;
-    if (error.status === 0) return 'Cannot reach the server. Check your connection.';
+    if (error.status === 0) return 'Cannot reach the server. Check your internet connection.';
+    // The free host is asleep or restarting; it answers a few seconds later.
+    if ([502, 503, 504].includes(error.status)) {
+      return 'The server is waking up. Wait a few seconds and try again.';
+    }
+    if (error.status === 429) return 'Too many tries. Wait a minute and try again.';
   }
-  return 'Something went wrong. Please try again.';
+  return 'Something went wrong on our side. Please try again.';
+}
+
+/** The machine-readable code the server sent with an error, such as `unknown_email`. */
+export function errorCode(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  return (error.error as { error?: { code?: string } } | null)?.error?.code ?? null;
 }
 
 /** Thin typed wrapper over the REST API. Components never build URLs themselves. */
