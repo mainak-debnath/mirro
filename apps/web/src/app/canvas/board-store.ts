@@ -216,20 +216,30 @@ export class BoardStore {
     recordAiRun(this.doc, run, this.localOrigin);
   }
 
+  /** Every AI result that is recent and still on the board, newest first. */
+  undoableAiRuns(maxAgeMs: number, now = Date.now()): AiRun[] {
+    return listAiRuns(this.doc)
+      .filter((run) => now - run.at <= maxAgeMs && canUndoAiRun(this.doc, run))
+      .reverse();
+  }
+
   /** The newest AI result that is recent and still on the board, if any. */
   latestUndoableAiRun(maxAgeMs: number, now = Date.now()): AiRun | null {
-    const runs = listAiRuns(this.doc);
-    for (let i = runs.length - 1; i >= 0; i--) {
-      const run = runs[i]!;
-      if (now - run.at <= maxAgeMs && canUndoAiRun(this.doc, run)) return run;
-    }
-    return null;
+    return this.undoableAiRuns(maxAgeMs, now)[0] ?? null;
   }
 
   /** Takes an AI result off the board, whoever asked for it. Ctrl+Z brings it back. */
   undoAiRun(run: AiRun): boolean {
+    return this.undoAiRuns([run]) > 0;
+  }
+
+  /** Takes several AI results off together, newest first. Returns how many came off. */
+  undoAiRuns(runs: AiRun[]): number {
     this.undoManager.stopCapturing();
-    const done = undoAiRun(this.doc, run, this.localOrigin);
+    let done = 0;
+    for (const run of [...runs].sort((a, b) => b.at - a.at)) {
+      if (undoAiRun(this.doc, run, this.localOrigin)) done++;
+    }
     this.undoManager.stopCapturing();
     return done;
   }
