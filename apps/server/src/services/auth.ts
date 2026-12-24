@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword } from '../auth/password.js';
 import type { TokenService } from '../auth/tokens.js';
 import { AppError } from '../errors.js';
 import type { UserRecord, UsersRepository } from '../repositories/users.js';
+import { AttemptLimiter } from './attempt-limiter.js';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 
@@ -20,11 +21,12 @@ export class AuthService {
   constructor(
     private readonly users: UsersRepository,
     private readonly tokens: TokenService,
+    private readonly limiter = new AttemptLimiter(),
   ) {}
 
   async register(input: RegisterInput): Promise<AuthResponse> {
     if (await this.users.findByEmail(input.email)) {
-      throw AppError.conflict('An account with that email already exists');
+      throw AppError.conflict('An account with that email already exists', 'email_taken');
     }
 
     const passwordHash = await hashPassword(input.password);
@@ -39,7 +41,7 @@ export class AuthService {
       // Two simultaneous sign-ups can both pass the check above; the unique
       // index is the real guard, so translate its failure into the same error.
       if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
-        throw AppError.conflict('An account with that email already exists');
+        throw AppError.conflict('An account with that email already exists', 'email_taken');
       }
       throw error;
     }
@@ -48,13 +50,25 @@ export class AuthService {
   }
 
   async login(input: LoginInput): Promise<AuthResponse> {
+    this.limiter.check(input.email);
+
     const user = await this.users.findByEmail(input.email);
+    // A login for an unknown email costs as much as a real one, so timing says nothing either.
     const hash = user?.passwordHash ?? (await this.getDummyHash());
     const valid = await verifyPassword(input.password, hash);
 
-    // One message for both failures, so the API does not reveal which emails exist.
-    if (!user || !valid) throw AppError.unauthorized('Invalid email or password');
+    // Telling the two failures apart helps real people. The limiter on failed attempts is what
+    // stops this from being used to guess passwords.
+    if (!user) {
+      this.limiter.failed(input.email);
+      throw AppError.unauthorized('No account found with that email', 'unknown_email');
+    }
+    if (!valid) {
+      this.limiter.failed(input.email);
+      throw AppError.unauthorized('That password is not right', 'wrong_password');
+    }
 
+    this.limiter.succeeded(input.email);
     return { token: await this.tokens.sign(user.id), user: toPublicUser(user) };
   }
 
