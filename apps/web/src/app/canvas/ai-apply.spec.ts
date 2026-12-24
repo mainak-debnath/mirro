@@ -108,6 +108,22 @@ describe('applyAiResult', () => {
     expect(listObjects(doc).filter((o) => o.type === 'frame')).toHaveLength(2);
   });
 
+  it('takes several results off, newest first, and leaves the notes where they began', () => {
+    const { doc, store, ids } = boardWithThreeNotes();
+    const job = (id: string) => ({ ...clusterJob(ids), id }) as AiJob;
+    applyAiResult(store, job('job-1'), { x: 0, y: 400 }, [], 'Ada');
+    applyAiResult(store, job('job-2'), { x: 0, y: 900 }, [], 'Ada');
+    expect(listAiRuns(doc)).toHaveLength(2);
+
+    for (const run of listAiRuns(doc).reverse()) expect(undoAiRun(doc, run)).toBe(true);
+
+    expect(listObjects(doc).filter((o) => o.type === 'frame')).toHaveLength(0);
+    ids.forEach((id, i) => {
+      expect(getObject(doc, id)).toMatchObject({ x: i * 200, y: 0 });
+      expect(getObject(doc, id)?.parentId).toBeUndefined();
+    });
+  });
+
   it('writes down what it did, so somebody else can take it back', () => {
     const { doc, store, ids } = boardWithThreeNotes();
     applyAiResult(store, clusterJob(ids), { x: 0, y: 0 }, [], 'Ada');

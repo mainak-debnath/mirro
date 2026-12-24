@@ -714,10 +714,37 @@
     <span class="spark"></span>
     <span class="ai-text">
       <b>{{ aiRunLabel(run) }}</b>
-      <small>Anyone who can edit can take it back.</small>
+      <small>
+        @if (undoableAiCount() > 1) { {{ undoableAiCount() }} AI results are on the board. } @else {
+        Anyone who can edit can take it back. }
+      </small>
     </span>
+    @if (undoableAiCount() > 1) {
+    <button
+      type="button"
+      class="pill-action"
+      (click)="undoAllAiResults()"
+      data-testid="ai-undo-all-button"
+    >
+      Undo all {{ undoableAiCount() }}
+    </button>
+    <button type="button" class="pill-quiet" (click)="undoAiResult()" data-testid="ai-undo-button">
+      Undo this one
+    </button>
+    } @else {
     <button type="button" class="pill-action" (click)="undoAiResult()" data-testid="ai-undo-button">
       Undo AI result
+    </button>
+    }
+    <button
+      type="button"
+      class="icon-close"
+      aria-label="Close"
+      title="Close"
+      (click)="dismissAiUndo()"
+      data-testid="ai-undo-close"
+    >
+      ×
     </button>
   </div>
   } }

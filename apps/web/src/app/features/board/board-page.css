@@ -1030,8 +1030,53 @@ button.ai-item:hover:not(:disabled) {
   cursor: pointer;
 }
 
+.ai-status.undo {
+  flex-wrap: wrap;
+  max-width: min(520px, calc(100vw - 32px));
+}
+
+.ai-status.undo .ai-text {
+  flex: 1 1 200px;
+}
+
 .ai-status.undo .pill-action {
   background: var(--gradient);
+}
+
+.pill-quiet {
+  flex: none;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pill-quiet:hover {
+  background: var(--surface-2);
+}
+
+.ai-status .icon-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ai-status .icon-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 /* While listening, the mic button shows a white square, the usual sign for stop. */
