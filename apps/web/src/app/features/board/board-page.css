@@ -677,18 +677,63 @@ kbd {
 }
 
 .thread li.resolved {
-  opacity: 0.55;
+  border-left: 4px solid var(--success);
+  background: var(--surface-2);
+}
+
+.thread .resolved-tag {
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 55%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.thread li.resolved-group {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.resolved-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.resolved-toggle .chev {
+  display: inline-block;
+  transition: rotate 0.15s var(--ease);
+}
+
+.resolved-toggle .chev.open {
+  rotate: 90deg;
 }
 
 .thread .meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 13px;
 }
 
 .thread time {
   margin-left: auto;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 11px;
 }

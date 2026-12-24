@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   afterNextRender,
@@ -123,7 +123,7 @@ const AI_UNDO_WINDOW_MS = 10 * 60_000;
 
 @Component({
   selector: 'app-board-page',
-  imports: [FormsModule, RouterLink, DatePipe, NotificationBell],
+  imports: [FormsModule, RouterLink, DatePipe, NgTemplateOutlet, NotificationBell],
   templateUrl: './board-page.html',
   styleUrl: './board-page.css',
 })
@@ -198,6 +198,12 @@ export class BoardPage implements OnDestroy {
   });
   /** First comments with their replies underneath, oldest first. */
   readonly commentThreads = computed(() => groupThreads(this.visibleComments()));
+  /** Threads still being discussed, and the ones marked resolved, which sit in their own group. */
+  readonly openThreads = computed(() => this.commentThreads().filter((t) => !t.first.resolvedAt));
+  readonly resolvedThreads = computed(() =>
+    this.commentThreads().filter((t) => !!t.first.resolvedAt),
+  );
+  readonly resolvedOpen = signal(false);
   /** Open threads: replies belong to their first comment and are not counted again. */
   readonly openCommentCount = computed(
     () => this.comments().filter((c) => !c.parentId && !c.resolvedAt).length,
