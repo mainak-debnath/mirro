@@ -17,8 +17,8 @@ export class AppError extends Error {
   static badRequest(message: string) {
     return new AppError(400, 'bad_request', message);
   }
-  static unauthorized(message = 'Authentication required') {
-    return new AppError(401, 'unauthorized', message);
+  static unauthorized(message = 'Authentication required', code = 'unauthorized') {
+    return new AppError(401, code, message);
   }
   static forbidden(message = 'You do not have permission to do that') {
     return new AppError(403, 'forbidden', message);
@@ -26,8 +26,11 @@ export class AppError extends Error {
   static notFound(message = 'Not found') {
     return new AppError(404, 'not_found', message);
   }
-  static conflict(message: string) {
-    return new AppError(409, 'conflict', message);
+  static conflict(message: string, code = 'conflict') {
+    return new AppError(409, code, message);
+  }
+  static tooManyRequests(message: string) {
+    return new AppError(429, 'too_many_attempts', message);
   }
 }
 

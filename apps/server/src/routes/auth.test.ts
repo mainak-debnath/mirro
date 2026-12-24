@@ -39,6 +39,10 @@ describe('POST /api/auth/register', () => {
     await register();
     const response = await register({ ...credentials, email: 'ADA@example.com' });
     expect(response.statusCode).toBe(409);
+    expect(response.json().error).toEqual({
+      code: 'email_taken',
+      message: 'An account with that email already exists',
+    });
   });
 
   it('rejects invalid input with a 400', async () => {
@@ -60,16 +64,55 @@ describe('POST /api/auth/login', () => {
     expect(response.json().token).toEqual(expect.any(String));
   });
 
-  it('gives the same 401 for a wrong password and an unknown email', async () => {
+  it('says which problem it is: an unknown email, or a wrong password', async () => {
     await register();
     const attempt = (email: string, password: string) =>
       app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } });
 
     const wrongPassword = await attempt('ada@example.com', 'wrong-password');
-    const unknownEmail = await attempt('nobody@example.com', 'whatever-password');
     expect(wrongPassword.statusCode).toBe(401);
+    expect(wrongPassword.json().error).toEqual({
+      code: 'wrong_password',
+      message: 'That password is not right',
+    });
+
+    const unknownEmail = await attempt('nobody@example.com', 'whatever-password');
     expect(unknownEmail.statusCode).toBe(401);
-    expect(wrongPassword.json()).toEqual(unknownEmail.json());
+    expect(unknownEmail.json().error).toEqual({
+      code: 'unknown_email',
+      message: 'No account found with that email',
+    });
+  });
+
+  it('stops answering after too many wrong passwords, until the right one is not even tried', async () => {
+    await register();
+    const attempt = (password: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'ada@example.com', password },
+      });
+
+    for (let i = 0; i < 10; i++) expect((await attempt('wrong-password')).statusCode).toBe(401);
+
+    const blocked = await attempt(credentials.password);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().error.code).toBe('too_many_attempts');
+    expect(blocked.json().error.message).toMatch(/Try again in \d+ minute/);
+  });
+
+  it('forgets earlier mistakes after a correct login', async () => {
+    await register();
+    const attempt = (password: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'ada@example.com', password },
+      });
+
+    for (let i = 0; i < 9; i++) await attempt('wrong-password');
+    expect((await attempt(credentials.password)).statusCode).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await attempt('wrong-password')).statusCode).toBe(401);
   });
 });
 
