@@ -585,12 +585,15 @@
     </div>
     }
 
-    <ul class="thread">
-      @for (thread of commentThreads(); track thread.first.id) { @let comment = thread.first;
-      <li [class.resolved]="comment.resolvedAt" data-testid="comment-thread">
+    <ng-template #threadItem let-thread>
+      @let comment = thread.first;
+      <li [class.resolved]="!!comment.resolvedAt" data-testid="comment-thread">
         <div class="meta">
           <span class="avatar sm">{{ comment.authorName.charAt(0).toUpperCase() }}</span>
           <b>{{ comment.authorName }}</b>
+          @if (comment.resolvedAt) {
+          <span class="resolved-tag">✓ Resolved</span>
+          }
           <time>{{ comment.createdAt | date: 'MMM d, h:mm a' }}</time>
         </div>
         <p class="body">
@@ -640,9 +643,37 @@
         </ul>
         }
       </li>
+    </ng-template>
+
+    <ul class="thread">
+      @for (thread of openThreads(); track thread.first.id) {
+      <ng-container
+        [ngTemplateOutlet]="threadItem"
+        [ngTemplateOutletContext]="{ $implicit: thread }"
+      />
       } @empty {
-      <li class="empty-note">No comments yet.</li>
-      }
+      <li class="empty-note">
+        {{ resolvedThreads().length > 0 ? 'No open comments.' : 'No comments yet.' }}
+      </li>
+      } @if (resolvedThreads().length > 0) {
+      <li class="resolved-group">
+        <button
+          type="button"
+          class="resolved-toggle"
+          [attr.aria-expanded]="resolvedOpen()"
+          (click)="resolvedOpen.set(!resolvedOpen())"
+          data-testid="resolved-toggle"
+        >
+          <span class="chev" [class.open]="resolvedOpen()">▸</span>
+          Resolved ({{ resolvedThreads().length }})
+        </button>
+      </li>
+      @if (resolvedOpen()) { @for (thread of resolvedThreads(); track thread.first.id) {
+      <ng-container
+        [ngTemplateOutlet]="threadItem"
+        [ngTemplateOutletContext]="{ $implicit: thread }"
+      />
+      } } }
     </ul>
 
     @if (canComment()) {
