@@ -14,6 +14,7 @@
   --a-input-line: rgba(20, 24, 58, 0.2);
   --a-ph: #8a90ad;
   --a-link: #3d4fd0;
+  --a-error: #b4182f;
   --a-glow-1: rgba(143, 132, 255, 0.35);
   --a-glow-2: rgba(255, 150, 120, 0.25);
   --a-glow-3: rgba(52, 211, 153, 0.2);
@@ -42,6 +43,7 @@
   --a-input-line: rgba(255, 255, 255, 0.2);
   --a-ph: #93a0dd;
   --a-link: #ffffff;
+  --a-error: #ff9aa8;
   --a-glow-1: rgba(130, 150, 255, 0.4);
   --a-glow-2: rgba(255, 150, 120, 0.14);
   --a-glow-3: rgba(52, 211, 153, 0.1);
@@ -265,9 +267,22 @@ h1 em {
   box-shadow: 0 0 0 4px rgba(143, 132, 255, 0.28);
 }
 
+.card .field input.invalid {
+  border-color: var(--a-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-error) 25%, transparent);
+}
+
 .error {
   margin: 0 0 14px;
-  color: #ff8a9a;
+  color: var(--a-error);
+  font-weight: 550;
+}
+
+.error a {
+  margin-left: 4px;
+  color: var(--a-link);
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 .card .submit {

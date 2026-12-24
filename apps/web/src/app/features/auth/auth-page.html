@@ -52,8 +52,8 @@
         <em>back.</em> }
       </h1>
       <p class="tagline">
-        {{ mode() === 'register' ? 'Start collaborating in under a minute.' : 'Sign in to open your
-        boards.' }}
+        {{ mode() === 'register' ? 'Start collaborating in under a minute.' : cameFromLink ? 'Sign
+        in to open that page.' : 'Sign in to open your boards.' }}
       </p>
 
       @if (mode() === 'register') {
@@ -61,6 +61,8 @@
         Name
         <input
           name="displayName"
+          [class.invalid]="errorField() === 'displayName'"
+          [attr.aria-invalid]="errorField() === 'displayName'"
           [(ngModel)]="displayName"
           autocomplete="name"
           placeholder="Ada Lovelace"
@@ -73,6 +75,8 @@
         <input
           name="email"
           type="email"
+          [class.invalid]="errorField() === 'email'"
+          [attr.aria-invalid]="errorField() === 'email'"
           [(ngModel)]="email"
           autocomplete="email"
           placeholder="you@example.com"
@@ -84,6 +88,8 @@
         <input
           name="password"
           type="password"
+          [class.invalid]="errorField() === 'password'"
+          [attr.aria-invalid]="errorField() === 'password'"
           [(ngModel)]="password"
           [autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
           [placeholder]="mode() === 'register' ? 'At least 8 characters' : 'Your password'"
@@ -91,7 +97,13 @@
       </label>
 
       @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
+      <p class="error" role="alert" data-testid="auth-error">
+        {{ error() }} @if (errorHint() === 'create-account') {
+        <a routerLink="/register" [queryParamsHandling]="'preserve'">Create an account</a>
+        } @else if (errorHint() === 'sign-in') {
+        <a routerLink="/login" [queryParamsHandling]="'preserve'">Sign in instead</a>
+        }
+      </p>
       }
 
       <button class="btn primary submit" type="submit" [disabled]="busy()">
