@@ -228,6 +228,11 @@ export class BoardPage implements OnDestroy {
   readonly aiJob = signal<AiJob | null>(null);
   /** The latest recent AI result on the board, which any editor may take back. */
   readonly undoableAiRun = signal<AiRun | null>(null);
+  /** How many recent AI results are waiting to be taken back (the bar offers all at once). */
+  readonly undoableAiCount = signal(0);
+  /** Results whose bar was closed, so the bar stays away until a newer one arrives. */
+  private readonly dismissedAiRuns = new Set<string>();
+  private pendingAiRuns: AiRun[] = [];
   readonly aiNotice = signal('');
   /**
    * Voice notes. Preferred: stream the microphone to the transcription service through a token
@@ -666,6 +671,20 @@ export class BoardPage implements OnDestroy {
     this.syncUi();
   }
 
+  /** Takes every recent AI result off in one step, so one Ctrl+Z brings them all back. */
+  undoAllAiResults(): void {
+    if (!this.store || !this.canEdit() || this.pendingAiRuns.length === 0) return;
+    this.store.undoAiRuns(this.pendingAiRuns);
+    this.controller?.selectIds([]);
+    this.syncUi();
+  }
+
+  /** Closes the bar. It comes back when the AI adds something new. */
+  dismissAiUndo(): void {
+    for (const run of this.pendingAiRuns) this.dismissedAiRuns.add(run.id);
+    this.syncUi();
+  }
+
   /** Words for the bar: who asked for what. */
   aiRunLabel(run: AiRun): string {
     const what =
@@ -911,7 +930,11 @@ export class BoardPage implements OnDestroy {
       controller.selection.size === 1 ? ([...controller.selection][0] ?? null) : null,
     );
     this.zoomPercent.set(Math.round(controller.view.scale * 100));
-    this.undoableAiRun.set(store.latestUndoableAiRun(AI_UNDO_WINDOW_MS));
+    this.pendingAiRuns = store
+      .undoableAiRuns(AI_UNDO_WINDOW_MS)
+      .filter((run) => !this.dismissedAiRuns.has(run.id));
+    this.undoableAiRun.set(this.pendingAiRuns[0] ?? null);
+    this.undoableAiCount.set(this.pendingAiRuns.length);
     this.canUndo.set(store.canUndo);
     this.canRedo.set(store.canRedo);
     this.peers.set(store.presence());
