@@ -50,7 +50,11 @@ type Gesture =
   | { kind: 'minimap'; mapping: MinimapMapping }
   | { kind: 'marquee'; start: Point; base: Set<string> }
   | { kind: 'draw'; type: ObjectType; start: Point }
-  | { kind: 'connect'; fromId: string | null; start: Point };
+  | { kind: 'connect'; fromId: string | null; start: Point }
+  /** A note or label waiting for the finger to lift, in case a second one joins to pinch. */
+  | { kind: 'place'; type: 'sticky' | 'text'; at: Point }
+  /** A finger that selects what it touched if it lifts in place, and moves the board if not. */
+  | { kind: 'swipe'; from: Point; last: Point; hit: string | null; moved: boolean };
 
 /** Something draggable on the selected object. */
 type HandleHit =
@@ -67,6 +71,8 @@ const DEFAULT_SIZES: Partial<Record<ObjectType, { w: number; h: number }>> = {
 };
 
 const CLICK_SLOP = 4;
+/** A finger is less steady than a mouse. */
+const TAP_SLOP = 8;
 const HIT_TOLERANCE = 8;
 const HANDLE_RADIUS = 11;
 const TOOL_KEYS: Record<string, Tool> = {
@@ -99,6 +105,10 @@ export class CanvasController {
   private readonly renderer: Renderer;
   private theme: CanvasTheme = themeByName('light');
   private gesture: Gesture | null = null;
+  /** Fingers on the screen, by pointer id. */
+  private readonly touches = new Map<number, Point>();
+  /** True from the second finger landing until every finger has lifted. */
+  private pinching = false;
   private marquee: Rect | null = null;
   private draftShape: Scene['draftShape'] = null;
   private draftConnector: Scene['draftConnector'] = null;
@@ -123,6 +133,11 @@ export class CanvasController {
     this.listen(canvas, 'pointercancel', (e) => this.onPointerUp(e));
     this.listen(canvas, 'pointerleave', () => this.onPointerLeave());
     this.listen(canvas, 'dblclick', (e) => this.onDoubleClick(e));
+    // A press (and the mouse events a tap imitates) would move focus to the canvas and close
+    // the text box that has just opened.
+    this.listen(canvas, 'mousedown', (e) => {
+      if (this.editingId) e.preventDefault();
+    });
     this.listen(canvas, 'wheel', (e) => this.onWheel(e), { passive: false });
     this.listen(canvas, 'contextmenu', (e) => e.preventDefault());
     this.listenWindow('keydown', (e) => this.onKeyDown(e));
@@ -406,6 +421,19 @@ export class CanvasController {
   // ---- pointer input --------------------------------------------------------
 
   private onPointerDown(e: PointerEvent): void {
+    if (e.pointerType === 'touch') {
+      // The first finger of a new touch: forget any whose lifting was never reported.
+      if (e.isPrimary) {
+        this.touches.clear();
+        this.pinching = false;
+      }
+      this.touches.set(e.pointerId, this.screenPoint(e));
+      if (this.touches.size > 1) {
+        this.canvas.setPointerCapture(e.pointerId);
+        this.startPinch();
+        return;
+      }
+    }
     this.canvas.focus();
     this.finishEditing();
     this.canvas.setPointerCapture(e.pointerId);
@@ -434,7 +462,9 @@ export class CanvasController {
         return this.beginSelect(e, world, screen);
       case 'sticky':
       case 'text':
-        return this.createAt(tool, world);
+        if (e.pointerType !== 'touch') return this.createAt(tool, world);
+        this.gesture = { kind: 'place', type: tool, at: world };
+        return;
       case 'rect':
       case 'ellipse':
       case 'frame':
@@ -471,6 +501,17 @@ export class CanvasController {
     }
 
     const hit = this.hitTest(world);
+    // By touch, dragging moves the board unless it starts on something already selected.
+    if (e.pointerType === 'touch' && !(hit && this.selection.has(hit.id))) {
+      this.gesture = {
+        kind: 'swipe',
+        from: screen,
+        last: screen,
+        hit: hit?.id ?? null,
+        moved: false,
+      };
+      return;
+    }
     if (hit) {
       if (e.shiftKey) {
         if (this.selection.has(hit.id)) this.selection.delete(hit.id);
@@ -498,8 +539,45 @@ export class CanvasController {
     this.invalidate();
   }
 
+  /** Drops whatever the first finger had started, so that two fingers only move the view. */
+  private startPinch(): void {
+    const gesture = this.gesture;
+    this.pinching = true;
+    this.gesture = null;
+    if (gesture?.kind === 'move' && gesture.moved) {
+      this.store.transact(() => {
+        for (const [id, original] of gesture.originals) {
+          const object = this.store.get(id);
+          if (!object) continue;
+          const { x, y, x2, y2 } = original;
+          this.store.patch(id, object.type === 'connector' ? { x, y, x2, y2 } : { x, y });
+        }
+      });
+      this.store.stopCapturing();
+    }
+    this.marquee = null;
+    this.draftShape = null;
+    this.draftConnector = null;
+    this.connectTarget = null;
+    this.invalidate();
+  }
+
+  private movePinch(id: number, to: Point): void {
+    const [first, second] = [...this.touches.keys()];
+    if (first === undefined || second === undefined) return;
+    const from = [this.touches.get(first)!, this.touches.get(second)!] as const;
+    this.touches.set(id, to);
+    this.view.pinch(from, [this.touches.get(first)!, this.touches.get(second)!]);
+    this.events.stateChanged();
+    this.invalidate();
+  }
+
   private onPointerMove(e: PointerEvent): void {
     const screen = this.screenPoint(e);
+    if (this.touches.has(e.pointerId)) {
+      if (this.pinching) return this.movePinch(e.pointerId, screen);
+      this.touches.set(e.pointerId, screen);
+    }
     const world = this.view.toWorld(screen);
     this.sendCursor(world);
 
@@ -512,6 +590,15 @@ export class CanvasController {
 
     switch (gesture.kind) {
       case 'pan':
+        this.view.panBy(screen.x - gesture.last.x, screen.y - gesture.last.y);
+        gesture.last = screen;
+        this.events.stateChanged();
+        break;
+
+      case 'swipe':
+        gesture.moved ||=
+          Math.hypot(screen.x - gesture.from.x, screen.y - gesture.from.y) >= TAP_SLOP;
+        if (!gesture.moved) return;
         this.view.panBy(screen.x - gesture.last.x, screen.y - gesture.last.y);
         gesture.last = screen;
         this.events.stateChanged();
@@ -622,13 +709,25 @@ export class CanvasController {
   }
 
   private onPointerUp(e: PointerEvent): void {
+    this.touches.delete(e.pointerId);
+    if (this.pinching) {
+      this.pinching = this.touches.size > 0;
+      return;
+    }
     const gesture = this.gesture;
     this.gesture = null;
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
     const world = this.view.toWorld(this.screenPoint(e));
 
     if (gesture?.kind === 'move' && gesture.moved) this.adoptIntoFrames(gesture);
+    if (gesture?.kind === 'swipe' && !gesture.moved && e.type === 'pointerup') {
+      this.selection.clear();
+      if (gesture.hit) this.selection.add(gesture.hit);
+    }
     if (gesture?.kind === 'draw') this.finishDraw(gesture, world);
+    if (gesture?.kind === 'place' && e.type === 'pointerup') {
+      this.createAt(gesture.type, gesture.at);
+    }
     if (gesture?.kind === 'connect') this.finishConnect(gesture, world);
     if (gesture?.kind === 'endpoint') this.finishEndpoint(gesture);
 

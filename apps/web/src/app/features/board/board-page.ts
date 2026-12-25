@@ -107,6 +107,12 @@ const TOOLS: readonly ToolDef[] = [
   },
 ];
 
+/** Below this width the board uses the compact layout. Matches the media query in the CSS. */
+const COMPACT_SCREEN = '(max-width: 900px)';
+
+/** Tools that share one button on small screens. */
+const SHAPE_TOOLS: readonly Tool[] = ['rect', 'ellipse', 'frame', 'connector'];
+
 const STATUS_TEXT: Record<ConnectionStatus, string> = {
   connecting: 'Connecting…',
   connected: 'Live',
@@ -145,6 +151,10 @@ export class BoardPage implements OnDestroy {
   private lastEditingId: string | null = null;
 
   readonly tools = TOOLS;
+  readonly shapeTools = TOOLS.filter((t) => SHAPE_TOOLS.includes(t.id));
+  /** Small screens only: the menu of extra actions, and the list of shapes. */
+  readonly moreOpen = signal(false);
+  readonly shapesOpen = signal(false);
   readonly colors = FILL_COLORS;
 
   readonly board = signal<Board | null>(null);
@@ -330,6 +340,8 @@ export class BoardPage implements OnDestroy {
       },
     });
     this.controller.canEdit = this.canEdit();
+    // The minimap would cover too much of a small screen.
+    if (window.matchMedia(COMPACT_SCREEN).matches) this.controller.toggleMinimap();
     this.controller.setTheme(this.themeService.theme());
     this.store.subscribe(() => this.syncUi());
     void this.openCommentsFromLink();
@@ -370,7 +382,12 @@ export class BoardPage implements OnDestroy {
 
   // ---- toolbar actions -------------------------------------------------------
 
+  isShape(tool: Tool): boolean {
+    return SHAPE_TOOLS.includes(tool);
+  }
+
   pick(tool: Tool): void {
+    this.shapesOpen.set(false);
     this.controller?.setTool(tool);
   }
 
@@ -491,6 +508,7 @@ export class BoardPage implements OnDestroy {
   /** Saves the whole board as a picture, vector file or PDF. Always light, so it prints well. */
   async exportBoard(format: 'png' | 'svg' | 'pdf'): Promise<void> {
     this.exportMenuOpen.set(false);
+    this.moreOpen.set(false);
     const objects = this.store?.objects() ?? [];
     const title = this.board()?.title ?? 'board';
     try {
@@ -610,6 +628,7 @@ export class BoardPage implements OnDestroy {
     } else request = { kind };
 
     this.aiMenuOpen.set(false);
+    this.moreOpen.set(false);
     this.aiNotice.set('');
     clearTimeout(this.aiDismissTimer);
     try {
@@ -706,6 +725,7 @@ export class BoardPage implements OnDestroy {
   // ---- comments ---------------------------------------------------------------
 
   async openComments(scope: 'object' | 'all' = 'all'): Promise<void> {
+    this.moreOpen.set(false);
     this.commentScope.set(scope === 'object' && this.selectedId() ? 'object' : 'all');
     this.commentsOpen.set(true);
     if (this.members().length === 0) await this.loadMembers();
@@ -817,6 +837,7 @@ export class BoardPage implements OnDestroy {
   // ---- version history ---------------------------------------------------------
 
   async openHistory(): Promise<void> {
+    this.moreOpen.set(false);
     this.historyOpen.set(true);
     this.restoredId.set(null);
     await this.loadVersions();

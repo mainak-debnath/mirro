@@ -481,3 +481,30 @@ a.brand {
   color: inherit;
   text-decoration: none;
 }
+
+/* phones: nothing in the top bar may squash, wrap or push the page sideways */
+@media (max-width: 420px) {
+  .top {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .top .avatar {
+    flex: none;
+  }
+
+  .top .btn {
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

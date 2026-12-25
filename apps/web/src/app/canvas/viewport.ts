@@ -35,6 +35,22 @@ export class Viewport {
     this.y = before.y - anchor.y / this.scale;
   }
 
+  /**
+   * Follows two fingers from `from` to `to`: the board moves with the point between them and
+   * zooms by how far apart they have moved.
+   */
+  pinch(from: readonly [Point, Point], to: readonly [Point, Point]): void {
+    const middle = ([a, b]: readonly [Point, Point]) => ({
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    });
+    const spread = ([a, b]: readonly [Point, Point]) => Math.hypot(a.x - b.x, a.y - b.y);
+    const before = middle(from);
+    const after = middle(to);
+    this.panBy(after.x - before.x, after.y - before.y);
+    if (spread(from) > 0 && spread(to) > 0) this.zoomAt(after, spread(to) / spread(from));
+  }
+
   /** The part of the world currently visible on a screen of the given size. */
   visibleWorldRect(width: number, height: number): Rect {
     return { x: this.x, y: this.y, w: width / this.scale, h: height / this.scale };

@@ -1,6 +1,8 @@
 :host {
   display: block;
   height: 100vh;
+  /* The part a phone shows while its address bar is out. */
+  height: 100dvh;
 }
 
 .board-screen,
@@ -552,17 +554,6 @@ kbd {
   display: flex;
   justify-content: flex-end;
   margin-top: 22px;
-}
-
-@media (max-width: 760px) {
-  .top-right .status {
-    display: none;
-  }
-
-  .title {
-    min-width: 60px;
-    max-width: 140px;
-  }
 }
 
 .versions .who {
@@ -1130,4 +1121,246 @@ button.ai-item:hover:not(:disabled) {
   height: 14px;
   border-radius: 3px;
   background: #fff;
+}
+
+/* ---- small screens ----------------------------------------------------- */
+.extras {
+  display: contents;
+}
+
+.label,
+.more-btn,
+.shapes-btn,
+.shapes-menu,
+.top-right .fit-chip,
+.for-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+
+  .for-touch {
+    display: inline;
+  }
+}
+
+/* A tooltip would stay stuck after a tap. */
+@media (hover: none) {
+  [data-tip]:hover::after {
+    content: none;
+  }
+}
+
+/* Keep this width in step with COMPACT_SCREEN in board-page.ts. */
+@media (max-width: 900px) {
+  .top-left {
+    top: 10px;
+    left: 10px;
+    /* Leaves room for Share and the menu button. */
+    max-width: calc(100vw - 180px);
+  }
+
+  .title {
+    min-width: 0;
+    max-width: 240px;
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .top-right {
+    top: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .top-right.menu-open {
+    z-index: 25;
+  }
+
+  /* who else is here, and trouble with the connection, sit on a second row */
+  .top-right .status,
+  .top-right .peers {
+    position: absolute;
+    top: 56px;
+    right: 0;
+    white-space: nowrap;
+  }
+
+  .top-right .status.live {
+    display: none;
+  }
+
+  .top-right .status.warn {
+    top: 100px;
+    max-width: calc(100vw - 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-right .more-btn {
+    display: flex;
+    position: relative;
+  }
+
+  .more-btn .dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--gradient);
+  }
+
+  .more-shield {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 10, 24, 0.35);
+  }
+
+  /* No transform or filter here: the menus opened from it are placed against the screen. */
+  .extras {
+    display: none;
+  }
+
+  .menu-open .extras {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .extras .ai-wrap {
+    display: grid;
+  }
+
+  .extras .ai-btn,
+  .extras .icon-chip {
+    width: 100%;
+    height: 68px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: none;
+    animation: none;
+  }
+
+  .extras .fit-chip {
+    display: flex;
+  }
+
+  .extras .label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .extras .badge {
+    top: 6px;
+    right: 6px;
+  }
+
+  .extras .ai-menu {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 80dvh;
+    overflow: auto;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .dock {
+    bottom: 12px;
+    gap: 2px;
+    padding: 6px;
+  }
+
+  .dock .sep,
+  .dock .shape-tool {
+    display: none;
+  }
+
+  .dock .shapes-btn {
+    display: grid;
+  }
+
+  .shapes-menu {
+    display: flex;
+    bottom: 72px;
+    right: 10px;
+    z-index: 5;
+  }
+
+  .corner-left {
+    bottom: 72px;
+    left: 10px;
+  }
+
+  .corner-right {
+    display: none;
+  }
+
+  .hint {
+    width: min(300px, calc(100vw - 40px));
+  }
+
+  /* The selection toolbar stays put at the bottom, where it cannot run off the screen. */
+  .inspector {
+    top: auto !important;
+    left: 50% !important;
+    bottom: 128px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 22px;
+  }
+
+  /* buttons on the first row, colours on the second */
+  .inspector::after {
+    content: '';
+    flex-basis: 100%;
+  }
+
+  .inspector .swatch {
+    order: 1;
+  }
+
+  .inspector .sep {
+    display: none;
+  }
+
+  .ai-status,
+  .ai-status.undo {
+    bottom: 184px;
+    width: max-content;
+    max-width: calc(100vw - 20px);
+    min-width: 0;
+  }
+
+  .comments {
+    top: 66px;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+  }
 }
