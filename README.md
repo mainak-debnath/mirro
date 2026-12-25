@@ -30,6 +30,26 @@ takes about a minute to wake up).
 - **Export and templates:** PNG, SVG and PDF export; Retrospective, Kanban, SWOT, Brainstorm,
   User flow and User journey starters.
 - Light and dark themes.
+- **Phones and tablets:** a compact layout; pinch to zoom, drag to move the board, tap to select.
+
+## Feature status
+
+| Requirement                                                 | Status    | Notes                                                                          |
+| ----------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| Workspaces, four roles enforced on the server, share links  | Done      |                                                                                |
+| Canvas: pan, zoom, shapes, notes, text, connectors, frames  | Done      | Includes select, move, resize and rotate                                       |
+| Undo and redo for each person                               | Done      |                                                                                |
+| Realtime sync, live cursors and names, many editors         | Done      | Automated test: 6 editors plus REST writes                                     |
+| Reconnect and offline merge                                 | Done      |                                                                                |
+| Snapshot compaction, version history with restore           | Done      |                                                                                |
+| A 2,000-object board loads in under 2 seconds               | Done      | Automated test on a local server; over the internet it depends on the distance |
+| Comments, replies, mentions and notifications               | Done      |                                                                                |
+| AI: group notes, text to diagram, summary with action items | Done      | Runs in the background with progress; anyone who can edit can undo the result  |
+| Test hooks behind `EVAL_MODE`                               | Done      | See [Test hooks](#test-hooks)                                                  |
+| Export to PNG, SVG and PDF; templates                       | Done      | Includes Retrospective and User journey                                        |
+| Bonus: critique my design                                   | Done      |                                                                                |
+| Bonus: voice to sticky notes                                | Done      | Needs microphone permission                                                    |
+| Bonus: Redis pub/sub across two server instances            | Not built | One server process holds each open board                                       |
 
 ## How it is built
 
