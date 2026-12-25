@@ -4,37 +4,46 @@ Mirro is a pnpm monorepo of three services and one shared package.
 
 ```mermaid
 flowchart TB
-  web["Browser<br/>Angular app + canvas engine"]
-  local[("IndexedDB<br/>offline copy")]
+  subgraph browser["Browser"]
+    web["Angular app + canvas engine"]
+    local[("IndexedDB<br/>offline copy")]
+  end
 
-  subgraph host["One container on Render"]
-    ws["Websocket /ws/:boardId<br/>live sync and cursors"]
-    rest["REST API<br/>accounts, boards, comments, AI jobs"]
-    rooms["Rooms<br/>one live Yjs document per open board"]
-    worker["AI worker (Python)"]
+  subgraph server["Node + Fastify server"]
+    api["REST API"]
+    ws["Websocket<br/>live sync and cursors"]
+    access{{"Permission check"}}
+    services["Services<br/>boards, comments, history, AI jobs, voice"]
+    rooms["Rooms<br/>one live Yjs document per board"]
+    internal["Worker API<br/>shared secret"]
   end
 
   db[("Postgres (Neon)")]
+  worker["AI worker (Python)"]
   llm["Gemini"]
   stt["AssemblyAI"]
 
   web <--> local
-  web <-- "Yjs updates" --> ws
-  web -- "HTTPS" --> rest
-  web -- "voice audio + one-minute token" --> stt
-  ws <--> rooms
-  rest -- "object edits" --> rooms
-  worker -- "jobs over HTTP" --> rest
-  rooms -- "updates and snapshots" --> db
-  rest -- "all other data" --> db
+  web -- "HTTPS" --> api
+  web <-- "Yjs over WSS" --> ws
+  api --> access
+  ws --> access
+  access --> services
+  access --> rooms
+  services --> db
+  rooms <--> db
+  internal <-- "jobs and results" --> worker
+  services <--> internal
   worker -- "prompt" --> llm
+  services -- "voice token" --> stt
+  web -- "audio" --> stt
 ```
 
-The websocket, REST API and rooms are one Node + Fastify server, which also serves the built web
-app and checks permissions on every request. Only that server talks to the database. The AI worker
-is a separate process that takes jobs, reports progress and returns results over HTTP with a shared
-secret. For voice notes the server gets a one-minute token from AssemblyAI, and the browser then
-sends its audio there directly.
+The server and the AI worker run in one container on Render, and the server also serves the built
+web app. Only the server talks to the database. The worker is a separate process that takes jobs
+and returns results over HTTP with a shared secret. For voice notes the server gets a one-minute
+token from AssemblyAI, and the browser then sends its audio there directly. Registering and signing
+in happen before there is a board, so they do not go through the board permission check.
 
 | Path              | What it is                                                          |
 | ----------------- | ------------------------------------------------------------------- |
