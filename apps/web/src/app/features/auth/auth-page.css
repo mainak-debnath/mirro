@@ -278,13 +278,6 @@ h1 em {
   font-weight: 550;
 }
 
-.error a {
-  margin-left: 4px;
-  color: var(--a-link);
-  font-weight: 700;
-  text-decoration: underline;
-}
-
 .card .submit {
   width: 100%;
   margin-top: 6px;
