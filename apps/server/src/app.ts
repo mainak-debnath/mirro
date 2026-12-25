@@ -9,6 +9,7 @@ import { createTokenService } from './auth/tokens.js';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import { registerErrorHandler } from './errors.js';
+import { loggerOptions } from './log-redaction.js';
 import { BoardsRepository } from './repositories/boards.js';
 import { ShareLinksRepository } from './repositories/share-links.js';
 import { UsersRepository } from './repositories/users.js';
@@ -59,7 +60,7 @@ export interface AppDeps {
  */
 export function buildApp({ config, db, roomOptions, fetchImpl }: AppDeps): FastifyInstance {
   const app = Fastify({
-    logger: config.NODE_ENV === 'test' ? false : { level: 'info' },
+    logger: config.NODE_ENV === 'test' ? false : loggerOptions,
   });
   registerErrorHandler(app);
   app.decorateRequest('user', null);
