@@ -2,17 +2,48 @@
 
 Mirro is a pnpm monorepo of three services and one shared package.
 
+```mermaid
+flowchart TB
+  subgraph browser["Browser"]
+    web["Angular app + canvas engine"]
+    local[("IndexedDB<br/>offline copy")]
+  end
+
+  subgraph server["Node + Fastify server"]
+    api["REST API"]
+    ws["Websocket<br/>live sync and cursors"]
+    access{{"Permission check"}}
+    services["Services<br/>boards, comments, history, AI jobs, voice"]
+    rooms["Rooms<br/>one live Yjs document per board"]
+    internal["Worker API<br/>shared secret"]
+  end
+
+  db[("Postgres (Neon)")]
+  worker["AI worker (Python)"]
+  llm["Gemini"]
+  stt["AssemblyAI"]
+
+  web <--> local
+  web -- "HTTPS" --> api
+  web <-- "Yjs over WSS" --> ws
+  api --> access
+  ws --> access
+  access --> services
+  access --> rooms
+  services --> db
+  rooms <--> db
+  internal <-- "jobs and results" --> worker
+  services <--> internal
+  worker -- "prompt" --> llm
+  services -- "voice token" --> stt
+  web -- "audio" --> stt
 ```
- Browser (Angular + canvas)
-   |  REST (auth, boards, comments, AI jobs)      websocket /ws/:boardId (Yjs)
-   v                                              v
- Server (Fastify)  <---------------------------->  Room (one live Y.Doc per open board)
-   |        ^                                          |
-   |        | claim / progress / result (HTTP,         v
-   |        |  shared secret)                    board_updates + board_snapshots
-   v        |                                          (Postgres)
- Postgres   AI worker (Python)
-```
+
+The server and the AI worker run in one container on Render, and the server also serves the built
+web app. Only the server talks to the database. The worker is a separate process that takes jobs
+and returns results over HTTP with a shared secret. For voice notes the server gets a one-minute
+token from AssemblyAI, and the browser then sends its audio there directly. Registering and signing
+in happen before there is a board, so they do not go through the board permission check.
 
 | Path              | What it is                                                          |
 | ----------------- | ------------------------------------------------------------------- |
@@ -24,6 +55,51 @@ Mirro is a pnpm monorepo of three services and one shared package.
 The server is layered: **routes** (HTTP only) → **services** (business rules, permission
 checks) → **repositories** (SQL only). `buildApp` in `apps/server/src/app.ts` is the one place
 that wires them together.
+
+## Data model
+
+Postgres holds everything that outlives a browser. The content of a board is not split into rows:
+it is a Yjs document, stored as binary updates and snapshots.
+
+```mermaid
+erDiagram
+  users ||--o{ workspace_members : joins
+  workspaces ||--o{ workspace_members : has
+  workspaces ||--o{ boards : contains
+  users ||--o{ board_members : "is given a role"
+  boards ||--o{ board_members : overrides
+  boards ||--o{ share_links : "shared by"
+  boards ||--o{ board_updates : logs
+  boards ||--o| board_snapshots : "compacts into"
+  boards ||--o{ board_versions : "saved as"
+  boards ||--o{ comments : discussed
+  comments ||--o{ comments : replies
+  comments ||--o{ notifications : raises
+  users ||--o{ notifications : receives
+  boards ||--o{ ai_jobs : queues
+```
+
+| Table                              | What a row is                                                       |
+| ---------------------------------- | ------------------------------------------------------------------- |
+| `users`                            | An account: email (unique, ignoring case), password hash, name      |
+| `workspaces`, `workspace_members`  | A group of boards, and each member's default role in it             |
+| `boards`, `board_members`          | A board, and roles that override the workspace role on that board   |
+| `share_links`                      | A secret token that gives whoever opens it one role; can be revoked |
+| `board_updates`, `board_snapshots` | The board's content (see below)                                     |
+| `board_versions`                   | A restorable copy of the whole document                             |
+| `comments`, `notifications`        | Discussion about a board, and who should hear about it              |
+| `ai_jobs`                          | One request to the AI worker, with its progress and result          |
+
+Inside a board's document, each object has `type` (`sticky`, `rect`, `ellipse`, `text`,
+`connector` or `frame`), position and size (`x`, `y`, `w`, `h`), `text`, a stacking order `z`, and
+optional fields such as `color`, `rotation`, `parentId` (its frame) and `fromId` / `toId` (what a
+connector joins). The full definition is in `packages/shared/src/objects.ts`.
+
+## Accounts
+
+Passwords are hashed with scrypt and a random salt. Signing in returns a signed token (JWT, 7
+days); the server keeps no sessions and looks roles up again on every request. Ten failed logins
+for one email within 10 minutes block further tries for a while.
 
 ## Roles and permissions
 
@@ -141,7 +217,15 @@ document. The live site sits behind Cloudflare, which does not negotiate websock
   If the download fails nothing is lost, because Yjs merges the same updates safely any number of times.
 
 Measured on the live site from a laptop in India: a 2,000-object board was fully loaded in about 1.05 s at the
-median, against about 2.3 s over the websocket alone. Times from far away or on slow connections will differ.
+median, against about 2.3 s over the websocket alone. That was timed by a script for the board data only.
+Opening the page in a browser takes longer (about 2.5 s when last checked), because it checks the sign-in
+and fetches the board's details first. Times from far away or on slow connections will differ.
+
+### Touch and small screens
+
+Up to 900 px wide the board uses a compact layout. On touch, one finger moves the board unless it
+starts on a selected item, a tap selects, and two fingers zoom (`Viewport.pinch`). A mouse behaves
+as before.
 
 ### Offline and reconnecting
 
@@ -173,9 +257,11 @@ and nothing is lost: the state before the restore is itself saved as a version.
 ## Comments and mentions
 
 Comments live in Postgres, not in the CRDT (`comments` table, `CommentService`). Each is about
-one object (or the board as a whole) and can be resolved. `@Display Name` mentions are parsed on
-the server by `findMentions`: the longest matching member name wins and a name must end at a
-word boundary. A mention creates a `mention` notification, and anyone who already commented on the same object gets a `reply` notification (never two for the same comment). The client polls for
+one object (or the board as a whole) and can be resolved. Replies form threads one level deep
+(`parent_id`). `@Display Name` mentions are parsed on the server by `findMentions`: the longest
+matching member name wins and a name must end at a word boundary. A mention creates a `mention`
+notification. People already in the thread (or, for a new thread, commenting on the same object)
+get a `reply` notification, never two for the same comment. The client polls for
 comments (every 4 s while the panel is open) and for the notification bell (every 10 s).
 Polling was chosen over pushing through the websocket to keep the sync channel purely about the
 document; it is the first thing to change if comments need to feel instant.
@@ -209,14 +295,18 @@ browser applies the result as ONE local edit
   a sensible result.
 - **Applying the result.** The browser that asked for the job calls `applyAiResult`
   (`canvas/ai-apply.ts`). It cuts the undo history, applies every new object in a single Yjs
-  transaction, and cuts it again. That makes it:
+  transaction, and cuts it again. A grouping that puts four or more notes into a single theme is
+  rejected by the worker and asked for again. Applying it that way makes it:
   - **one sync message**, so everyone sees the result appear together;
   - **one undo step**, so the asker's Ctrl+Z removes all of it;
   - **an ordinary edit**, so it merges with whatever others were doing meanwhile.
 
-Undo is per person (see above), so the AI result is undoable by the person who requested it.
-Anyone else on the board can still reverse it from version history, because the server saved a
-"Before AI" version when the job was created.
+Ctrl+Z is per person (see above), so it undoes the AI result only for the person who asked.
+So that anyone else who can edit can take it back too, the same transaction writes a small record
+into the board document (`Y.Map "aiRuns"`): what was added, and where each moved note came from.
+Every open canvas sees the record and shows an **Undo AI result** bar for 10 minutes. Pressing it
+is an ordinary edit (`packages/shared/src/ai-runs.ts`), so it syncs like any other. Version history
+is the fallback: the server saves a "Before AI" version when the job is created.
 
 ### Design critique
 
@@ -289,6 +379,19 @@ Things worth knowing:
 
 ## Known limits and trade-offs
 
+The main choices, and what each one costs:
+
+| Choice                                | Why                                                  | Cost                                                     |
+| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| CRDT (Yjs), not operational transform | Offline edits merge without a server ordering them   | The same field edited twice keeps only one value         |
+| Update log plus snapshot              | Cheap writes, and loading stays quick                | Compaction is one more step that has to be correct       |
+| One drawn `<canvas>`, not DOM nodes   | Smooth with thousands of objects                     | Hit testing and text editing are written by hand         |
+| AI in a separate worker with a queue  | A slow model never blocks editing                    | One more process, and the browser polls for progress     |
+| Comments in Postgres, polled          | The sync channel carries only the document           | Comments are not instant and do not work offline         |
+| Clear sign-in errors                  | People learn whether the email or password was wrong | Reveals which emails have accounts; attempts are limited |
+
+Limits:
+
 - Text inside one object is last-writer-wins per field, not merged character by character.
 - Comments are not part of the CRDT, so they need a connection (they are not edited offline).
 - A single server process holds each open board in memory. Running several server instances would
@@ -296,3 +399,5 @@ Things worth knowing:
   other's updates; the room layer is isolated in `realtime/` for that reason.
 - The AI result is applied by the requesting browser. If that tab closes before the job finishes,
   the job completes but nothing is placed on the board.
+- The failed-login count is kept in memory, so a server restart clears it.
+- On touch there is no way to drag a box around several items.
