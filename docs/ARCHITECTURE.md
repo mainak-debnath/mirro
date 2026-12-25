@@ -2,17 +2,39 @@
 
 Mirro is a pnpm monorepo of three services and one shared package.
 
+```mermaid
+flowchart TB
+  web["Browser<br/>Angular app + canvas engine"]
+  local[("IndexedDB<br/>offline copy")]
+
+  subgraph host["One container on Render"]
+    ws["Websocket /ws/:boardId<br/>live sync and cursors"]
+    rest["REST API<br/>accounts, boards, comments, AI jobs"]
+    rooms["Rooms<br/>one live Yjs document per open board"]
+    worker["AI worker (Python)"]
+  end
+
+  db[("Postgres (Neon)")]
+  llm["Gemini"]
+  stt["AssemblyAI"]
+
+  web <--> local
+  web <-- "Yjs updates" --> ws
+  web -- "HTTPS" --> rest
+  web -- "voice audio + one-minute token" --> stt
+  ws <--> rooms
+  rest -- "object edits" --> rooms
+  worker -- "jobs over HTTP" --> rest
+  rooms -- "updates and snapshots" --> db
+  rest -- "all other data" --> db
+  worker -- "prompt" --> llm
 ```
- Browser (Angular + canvas)
-   |  REST (auth, boards, comments, AI jobs)      websocket /ws/:boardId (Yjs)
-   v                                              v
- Server (Fastify)  <---------------------------->  Room (one live Y.Doc per open board)
-   |        ^                                          |
-   |        | claim / progress / result (HTTP,         v
-   |        |  shared secret)                    board_updates + board_snapshots
-   v        |                                          (Postgres)
- Postgres   AI worker (Python)
-```
+
+The websocket, REST API and rooms are one Node + Fastify server, which also serves the built web
+app and checks permissions on every request. Only that server talks to the database. The AI worker
+is a separate process that takes jobs, reports progress and returns results over HTTP with a shared
+secret. For voice notes the server gets a one-minute token from AssemblyAI, and the browser then
+sends its audio there directly.
 
 | Path              | What it is                                                          |
 | ----------------- | ------------------------------------------------------------------- |
