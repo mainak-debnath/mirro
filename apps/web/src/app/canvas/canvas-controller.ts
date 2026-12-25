@@ -52,7 +52,9 @@ type Gesture =
   | { kind: 'draw'; type: ObjectType; start: Point }
   | { kind: 'connect'; fromId: string | null; start: Point }
   /** A note or label waiting for the finger to lift, in case a second one joins to pinch. */
-  | { kind: 'place'; type: 'sticky' | 'text'; at: Point };
+  | { kind: 'place'; type: 'sticky' | 'text'; at: Point }
+  /** A finger that selects what it touched if it lifts in place, and moves the board if not. */
+  | { kind: 'swipe'; from: Point; last: Point; hit: string | null; moved: boolean };
 
 /** Something draggable on the selected object. */
 type HandleHit =
@@ -69,6 +71,8 @@ const DEFAULT_SIZES: Partial<Record<ObjectType, { w: number; h: number }>> = {
 };
 
 const CLICK_SLOP = 4;
+/** A finger is less steady than a mouse. */
+const TAP_SLOP = 8;
 const HIT_TOLERANCE = 8;
 const HANDLE_RADIUS = 11;
 const TOOL_KEYS: Record<string, Tool> = {
@@ -497,6 +501,17 @@ export class CanvasController {
     }
 
     const hit = this.hitTest(world);
+    // By touch, dragging moves the board unless it starts on something already selected.
+    if (e.pointerType === 'touch' && !(hit && this.selection.has(hit.id))) {
+      this.gesture = {
+        kind: 'swipe',
+        from: screen,
+        last: screen,
+        hit: hit?.id ?? null,
+        moved: false,
+      };
+      return;
+    }
     if (hit) {
       if (e.shiftKey) {
         if (this.selection.has(hit.id)) this.selection.delete(hit.id);
@@ -575,6 +590,15 @@ export class CanvasController {
 
     switch (gesture.kind) {
       case 'pan':
+        this.view.panBy(screen.x - gesture.last.x, screen.y - gesture.last.y);
+        gesture.last = screen;
+        this.events.stateChanged();
+        break;
+
+      case 'swipe':
+        gesture.moved ||=
+          Math.hypot(screen.x - gesture.from.x, screen.y - gesture.from.y) >= TAP_SLOP;
+        if (!gesture.moved) return;
         this.view.panBy(screen.x - gesture.last.x, screen.y - gesture.last.y);
         gesture.last = screen;
         this.events.stateChanged();
@@ -696,6 +720,10 @@ export class CanvasController {
     const world = this.view.toWorld(this.screenPoint(e));
 
     if (gesture?.kind === 'move' && gesture.moved) this.adoptIntoFrames(gesture);
+    if (gesture?.kind === 'swipe' && !gesture.moved && e.type === 'pointerup') {
+      this.selection.clear();
+      if (gesture.hit) this.selection.add(gesture.hit);
+    }
     if (gesture?.kind === 'draw') this.finishDraw(gesture, world);
     if (gesture?.kind === 'place' && e.type === 'pointerup') {
       this.createAt(gesture.type, gesture.at);
