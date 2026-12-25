@@ -97,13 +97,7 @@
       </label>
 
       @if (error()) {
-      <p class="error" role="alert" data-testid="auth-error">
-        {{ error() }} @if (errorHint() === 'create-account') {
-        <a routerLink="/register" [queryParamsHandling]="'preserve'">Create an account</a>
-        } @else if (errorHint() === 'sign-in') {
-        <a routerLink="/login" [queryParamsHandling]="'preserve'">Sign in instead</a>
-        }
-      </p>
+      <p class="error" role="alert" data-testid="auth-error">{{ error() }}</p>
       }
 
       <button class="btn primary submit" type="submit" [disabled]="busy()">

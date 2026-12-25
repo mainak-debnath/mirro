@@ -27,20 +27,13 @@ export class AuthPage {
   readonly error = signal('');
   /** Which input the message is about, so it can be outlined. */
   readonly errorField = signal<'displayName' | 'email' | 'password' | null>(null);
-  /** What to offer next to the message, when there is an obvious next step. */
-  readonly errorHint = signal<'create-account' | 'sign-in' | null>(null);
   readonly busy = signal(false);
   /** True when the person was sent here because a page needs them signed in. */
   readonly cameFromLink = !!this.route.snapshot.queryParamMap.get('returnUrl');
 
-  private fail(
-    message: string,
-    field: 'displayName' | 'email' | 'password' | null = null,
-    hint: 'create-account' | 'sign-in' | null = null,
-  ): void {
+  private fail(message: string, field: 'displayName' | 'email' | 'password' | null = null): void {
     this.error.set(message);
     this.errorField.set(field);
-    this.errorHint.set(hint);
   }
 
   async submit(): Promise<void> {
@@ -79,14 +72,12 @@ export class AuthPage {
     } catch (error) {
       const message = errorMessage(error);
       switch (errorCode(error)) {
-        case 'unknown_email':
-          this.fail(`${message}.`, 'email', 'create-account');
-          break;
         case 'wrong_password':
           this.fail(`${message}. Check it and try again.`, 'password');
           break;
+        case 'unknown_email':
         case 'email_taken':
-          this.fail(`${message}.`, 'email', 'sign-in');
+          this.fail(`${message}.`, 'email');
           break;
         case 'too_many_attempts':
           this.fail(message, 'password');
