@@ -56,7 +56,8 @@ export const aiWorkerRoutes =
       }
     });
 
-    app.post('/claim', async () => ({ job: await aiService.claim() }));
+    // The worker asks every second or so; logging each ask would bury everything else.
+    app.post('/claim', { logLevel: 'warn' }, async () => ({ job: await aiService.claim() }));
 
     app.post<{ Params: { jobId: string } }>('/jobs/:jobId/progress', async (request, reply) => {
       const { progress, message } = progressSchema.parse(request.body);
