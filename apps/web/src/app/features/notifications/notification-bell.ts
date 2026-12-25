@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
 import type { OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ const POLL_MS = 10_000;
       @if (unread() > 0) {
         <span class="count" data-testid="unread">{{ unread() > 9 ? '9+' : unread() }}</span>
       }
+      <span class="label">Notifications</span>
     </button>
 
     @if (open()) {
@@ -67,6 +68,33 @@ const POLL_MS = 10_000;
     }
     .bell:hover {
       color: var(--text);
+    }
+    .label {
+      display: none;
+    }
+    /* In the board's menu on small screens the bell is a tile, and its list a bottom sheet. */
+    @media (max-width: 900px) {
+      :host-context(.extras) .bell {
+        width: 100%;
+        height: 68px;
+        align-content: center;
+        gap: 6px;
+        border-radius: 16px;
+      }
+      :host-context(.extras) .label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      :host-context(.extras) .menu {
+        position: fixed;
+        top: auto;
+        left: 0;
+        bottom: 0;
+        width: auto;
+        max-height: 70dvh;
+        border-radius: 22px 22px 0 0;
+      }
     }
     svg {
       width: 18px;
@@ -164,6 +192,8 @@ export class NotificationBell implements OnInit, OnDestroy {
   readonly items = signal<AppNotification[]>([]);
   readonly unread = signal(0);
   readonly open = signal(false);
+  /** A notification was chosen, so whatever holds the bell can get out of the way. */
+  readonly picked = output();
 
   ngOnInit(): void {
     void this.refresh();
@@ -188,6 +218,7 @@ export class NotificationBell implements OnInit, OnDestroy {
 
   async go(n: AppNotification): Promise<void> {
     this.open.set(false);
+    this.picked.emit();
     await this.router.navigate(['/boards', n.boardId], {
       queryParams: n.objectId ? { comments: n.objectId } : { comments: 'all' },
     });

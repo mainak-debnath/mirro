@@ -31,7 +31,7 @@
     </header>
 
     <!-- top right: who is here -->
-    <div class="top-right">
+    <div class="top-right" [class.menu-open]="moreOpen()">
       <span
         class="chip status"
         [class.live]="status() === 'connected'"
@@ -49,177 +49,197 @@
         </span>
         }
       </div>
-      } @if (canEdit()) {
-      <div class="ai-wrap">
-        <button
-          type="button"
-          class="chip ai-btn"
-          [class.busy]="aiBusy()"
-          (click)="toggleAiMenu()"
-          aria-label="AI facilitator"
-          data-testid="ai-btn"
-        >
-          <svg viewBox="0 0 24 24">
-            <path
-              d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"
-            />
-          </svg>
-          AI
-        </button>
-        @if (aiMenuOpen()) {
-        <div class="ai-shield" (click)="aiMenuOpen.set(false)" role="presentation"></div>
-        <div class="ai-menu" role="menu" data-testid="ai-menu">
-          <h3>AI facilitator</h3>
+      } @if (moreOpen()) {
+      <div class="more-shield" (click)="moreOpen.set(false)" role="presentation"></div>
+      }
+
+      <!-- in a row on wide screens, in a bottom sheet behind the menu button on small ones -->
+      <div class="extras" data-testid="extras">
+        @if (canEdit()) {
+        <div class="ai-wrap">
           <button
             type="button"
-            class="ai-item"
-            [disabled]="selectedNoteIds().length < 2 || aiBusy()"
-            (click)="runAi('cluster')"
-            data-testid="ai-cluster"
+            class="chip ai-btn"
+            [class.busy]="aiBusy()"
+            (click)="toggleAiMenu()"
+            aria-label="AI facilitator"
+            data-testid="ai-btn"
           >
-            <b>Group selected notes</b>
-            <span>
-              {{ selectedNoteIds().length < 2 ? 'Select two or more sticky notes first' : 'Cluster '
-              + selectedNoteIds().length + ' notes into labelled themes' }}
-            </span>
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"
+              />
+            </svg>
+            AI
           </button>
-          <div class="ai-item stack">
-            <b>Draw a diagram</b>
-            <textarea
-              class="input"
-              rows="2"
-              placeholder="e.g. user signs up -> verify email -> welcome screen"
-              [ngModel]="aiPrompt()"
-              (ngModelChange)="aiPrompt.set($event)"
-              data-testid="ai-prompt"
-            ></textarea>
+          @if (aiMenuOpen()) {
+          <div class="ai-shield" (click)="aiMenuOpen.set(false)" role="presentation"></div>
+          <div class="ai-menu" role="menu" data-testid="ai-menu">
+            <h3>AI facilitator</h3>
             <button
               type="button"
-              class="btn"
-              [disabled]="aiPrompt().trim().length < 3 || aiBusy()"
-              (click)="runAi('diagram')"
-              data-testid="ai-diagram"
+              class="ai-item"
+              [disabled]="selectedNoteIds().length < 2 || aiBusy()"
+              (click)="runAi('cluster')"
+              data-testid="ai-cluster"
             >
-              Draw it
+              <b>Group selected notes</b>
+              <span>
+                {{ selectedNoteIds().length < 2 ? 'Select two or more sticky notes first' : 'Cluster
+                ' + selectedNoteIds().length + ' notes into labelled themes' }}
+              </span>
+            </button>
+            <div class="ai-item stack">
+              <b>Draw a diagram</b>
+              <textarea
+                class="input"
+                rows="2"
+                placeholder="e.g. user signs up -> verify email -> welcome screen"
+                [ngModel]="aiPrompt()"
+                (ngModelChange)="aiPrompt.set($event)"
+                data-testid="ai-prompt"
+              ></textarea>
+              <button
+                type="button"
+                class="btn"
+                [disabled]="aiPrompt().trim().length < 3 || aiBusy()"
+                (click)="runAi('diagram')"
+                data-testid="ai-diagram"
+              >
+                Draw it
+              </button>
+            </div>
+            <button
+              type="button"
+              class="ai-item"
+              [disabled]="aiBusy()"
+              (click)="runAi('summary')"
+              data-testid="ai-summary"
+            >
+              <b>Summarise the board</b>
+              <span>Key points and action items, placed on the canvas</span>
+            </button>
+            <button
+              type="button"
+              class="ai-item"
+              [disabled]="aiBusy() || !hasContent()"
+              (click)="runAi('critique')"
+              data-testid="ai-critique"
+            >
+              <b>Critique my design</b>
+              <span>
+                {{ selectedAllIds().length >= 2 ? 'Review the ' + selectedAllIds().length + '
+                selected objects' : 'Review the whole board' }}, with comments on weak spots
+              </span>
             </button>
           </div>
+          }
+        </div>
+        } @if (hasContent()) {
+        <div class="ai-wrap">
           <button
             type="button"
-            class="ai-item"
-            [disabled]="aiBusy()"
-            (click)="runAi('summary')"
-            data-testid="ai-summary"
+            class="chip icon-chip"
+            (click)="exportMenuOpen.update((open) => !open)"
+            aria-label="Export"
+            data-tip="Export"
+            data-testid="export-btn"
           >
-            <b>Summarise the board</b>
-            <span>Key points and action items, placed on the canvas</span>
+            <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
+            <span class="label">Export</span>
           </button>
-          <button
-            type="button"
-            class="ai-item"
-            [disabled]="aiBusy() || !hasContent()"
-            (click)="runAi('critique')"
-            data-testid="ai-critique"
-          >
-            <b>Critique my design</b>
-            <span>
-              {{ selectedAllIds().length >= 2 ? 'Review the ' + selectedAllIds().length + ' selected
-              objects' : 'Review the whole board' }}, with comments on weak spots
-            </span>
-          </button>
+          @if (exportMenuOpen()) {
+          <div class="ai-shield" (click)="exportMenuOpen.set(false)" role="presentation"></div>
+          <div class="ai-menu export-menu" role="menu" data-testid="export-menu">
+            <h3>Export the whole board</h3>
+            <button
+              type="button"
+              class="ai-item"
+              (click)="exportBoard('png')"
+              data-testid="export-png"
+            >
+              <b>PNG image</b><span>A sharp picture, good for slides and chat</span>
+            </button>
+            <button
+              type="button"
+              class="ai-item"
+              (click)="exportBoard('svg')"
+              data-testid="export-svg"
+            >
+              <b>SVG vector</b><span>Scales without blur and opens in design tools</span>
+            </button>
+            <button
+              type="button"
+              class="ai-item"
+              (click)="exportBoard('pdf')"
+              data-testid="export-pdf"
+            >
+              <b>PDF document</b><span>One page, ready to print or send</span>
+            </button>
+          </div>
+          }
         </div>
         }
-      </div>
-      } @if (hasContent()) {
-      <div class="ai-wrap">
+
+        <app-notification-bell #bell (picked)="moreOpen.set(false)" />
+
+        <button
+          type="button"
+          class="chip icon-chip comments-btn"
+          (click)="commentsOpen() ? closeComments() : openComments()"
+          aria-label="Comments"
+          data-tip="Comments"
+          data-testid="comments-btn"
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
+          <span class="label">Comments</span>
+          @if (openCommentCount() > 0) {
+          <span class="badge">{{ openCommentCount() > 9 ? '9+' : openCommentCount() }}</span>
+          }
+        </button>
+
         <button
           type="button"
           class="chip icon-chip"
-          (click)="exportMenuOpen.update((open) => !open)"
-          aria-label="Export"
-          data-tip="Export"
-          data-testid="export-btn"
+          (click)="themeService.toggle()"
+          [attr.aria-label]="themeService.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          [attr.data-tip]="themeService.theme() === 'dark' ? 'Light mode' : 'Dark mode'"
         >
-          <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
+          @if (themeService.theme() === 'dark') {
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"
+            />
+          </svg>
+          } @else {
+          <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" /></svg>
+          }
+          <span class="label">
+            {{ themeService.theme() === 'dark' ? 'Light mode' : 'Dark mode' }}
+          </span>
         </button>
-        @if (exportMenuOpen()) {
-        <div class="ai-shield" (click)="exportMenuOpen.set(false)" role="presentation"></div>
-        <div class="ai-menu export-menu" role="menu" data-testid="export-menu">
-          <h3>Export the whole board</h3>
-          <button
-            type="button"
-            class="ai-item"
-            (click)="exportBoard('png')"
-            data-testid="export-png"
-          >
-            <b>PNG image</b><span>A sharp picture, good for slides and chat</span>
-          </button>
-          <button
-            type="button"
-            class="ai-item"
-            (click)="exportBoard('svg')"
-            data-testid="export-svg"
-          >
-            <b>SVG vector</b><span>Scales without blur and opens in design tools</span>
-          </button>
-          <button
-            type="button"
-            class="ai-item"
-            (click)="exportBoard('pdf')"
-            data-testid="export-pdf"
-          >
-            <b>PDF document</b><span>One page, ready to print or send</span>
-          </button>
-        </div>
-        }
+
+        <button
+          type="button"
+          class="chip icon-chip"
+          (click)="openHistory()"
+          aria-label="Version history"
+          data-tip="History"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2" />
+          </svg>
+          <span class="label">History</span>
+        </button>
+
+        <button type="button" class="chip icon-chip fit-chip" (click)="fit(); moreOpen.set(false)">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </svg>
+          <span class="label">Fit to board</span>
+        </button>
       </div>
-      }
-
-      <app-notification-bell />
-
-      <button
-        type="button"
-        class="chip icon-chip comments-btn"
-        (click)="commentsOpen() ? closeComments() : openComments()"
-        aria-label="Comments"
-        data-tip="Comments"
-        data-testid="comments-btn"
-      >
-        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
-        @if (openCommentCount() > 0) {
-        <span class="badge">{{ openCommentCount() > 9 ? '9+' : openCommentCount() }}</span>
-        }
-      </button>
-
-      <button
-        type="button"
-        class="chip icon-chip"
-        (click)="themeService.toggle()"
-        [attr.aria-label]="themeService.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
-        [attr.data-tip]="themeService.theme() === 'dark' ? 'Light mode' : 'Dark mode'"
-      >
-        @if (themeService.theme() === 'dark') {
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="4" />
-          <path
-            d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"
-          />
-        </svg>
-        } @else {
-        <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" /></svg>
-        }
-      </button>
-
-      <button
-        type="button"
-        class="chip icon-chip"
-        (click)="openHistory()"
-        aria-label="Version history"
-        data-tip="History"
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2" />
-        </svg>
-      </button>
 
       @if (isOwner()) {
       <button class="btn primary" type="button" (click)="openShare()">
@@ -227,6 +247,20 @@
         Share
       </button>
       }
+
+      <button
+        type="button"
+        class="chip icon-chip more-btn"
+        (click)="moreOpen.set(!moreOpen())"
+        [attr.aria-expanded]="moreOpen()"
+        aria-label="Menu"
+        data-testid="more-btn"
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        @if (openCommentCount() > 0 || bell.unread() > 0) {
+        <span class="dot"></span>
+        }
+      </button>
     </div>
 
     <!-- floating toolbar next to the selection -->
@@ -304,6 +338,7 @@
       <button
         type="button"
         class="tool"
+        [class.shape-tool]="isShape(t.id)"
         [class.active]="tool() === t.id"
         [disabled]="t.needsEdit && !canEdit()"
         [attr.data-tip]="t.label + '  ' + t.key"
@@ -314,6 +349,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.path" /></svg>
       </button>
       }
+      <button
+        type="button"
+        class="tool shapes-btn"
+        [class.active]="isShape(tool())"
+        [disabled]="!canEdit()"
+        (click)="shapesOpen.set(!shapesOpen())"
+        [attr.aria-expanded]="shapesOpen()"
+        aria-label="Shapes"
+        data-testid="shapes-btn"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 4h9v9H4zM15 11a5 5 0 110 10 5 5 0 010-10z" />
+        </svg>
+      </button>
       <span class="sep"></span>
       <button
         type="button"
@@ -341,6 +390,22 @@
         }
       </button>
     </nav>
+
+    @if (shapesOpen()) {
+    <div class="chip shapes-menu" data-testid="shapes-menu">
+      @for (t of shapeTools; track t.id) {
+      <button
+        type="button"
+        class="tool"
+        [class.active]="tool() === t.id"
+        [attr.aria-label]="t.label"
+        (click)="pick(t.id)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.path" /></svg>
+      </button>
+      }
+    </div>
+    }
 
     <!-- bottom left: history -->
     <div class="chip corner-left">
@@ -408,7 +473,10 @@
         <i class="a"></i><i class="b"></i><i class="c"></i>
       </div>
       <strong>A blank canvas</strong>
-      <span>Press <kbd>S</kbd> for a sticky note, or double-click anywhere to add one.</span>
+      <span class="for-mouse">
+        Press <kbd>S</kbd> for a sticky note, or double-click anywhere to add one.
+      </span>
+      <span class="for-touch">Tap the note tool, then tap the board to add one.</span>
     </div>
     } @if (!role() && !error()) {
     <div class="overlay"><span class="spinner"></span>Opening board…</div>
